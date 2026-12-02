@@ -35,7 +35,7 @@ button:hover, button:focus-visible { background: #384c3f }
 input { accent-color: #b6e97a }
 footer { border-top: 1px solid #48584d; border-bottom: 0; flex-wrap: wrap }
 footer span { color: #b4c3b4 }
-.pad { display: grid; grid-template-columns: repeat(3, 3rem); gap: .3rem; margin-top: 1rem }
+.pad { display: grid; grid-template-columns: repeat(3, 3rem); justify-content: center; gap: .3rem; margin-top: .65rem }
 .pad button { touch-action: none; user-select: none }
 .pad button:first-child { grid-column: 2 }
 .pad button:nth-child(2) { grid-column: 1 }

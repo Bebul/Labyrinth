@@ -81,6 +81,7 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('img').evaluate(img => img.naturalWidth), 1120);
     assert.deepEqual(errors, []);
     await require('./check-audio.cjs')(browser, pathToFileURL(path.resolve(__dirname, '../index.html')).href);
+    await require('./check-touch.cjs')(browser, pathToFileURL(path.resolve(__dirname, '../index.html')).href);
     console.log('Canvas, keyboard, pause, two-player input and clock, tape, atlas, CRT and audio passed.');
   } finally { await browser.close(); }
 })().catch(err => {console.error(err); process.exitCode = 1;});

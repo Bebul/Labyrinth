@@ -17,9 +17,17 @@
   <main>
     <header><div><h1>Labyrint</h1><p>Jan a Jakub Šimkovi · ZX Spectrum · 1990</p></div><a href="analysis/atlas.png">Atlas dlaždic ↗</a></header>
     <section class="layout" aria-label="Hra">
-      <div class="monitor">
-        <div class="picture">
-          <canvas id="screen" width="256" height="192" tabindex="-1" aria-label="Původní obraz Labyrintu">Hra vyžaduje Canvas 2D.</canvas>
+      <div class="playfield">
+        <div class="monitor">
+          <div class="picture">
+            <canvas id="screen" width="256" height="192" tabindex="-1" aria-label="Původní obraz Labyrintu">Hra vyžaduje Canvas 2D.</canvas>
+          </div>
+        </div>
+        <div class="pad" aria-label="Dotykové ovládání jednoho hráče">
+          <button data-dir="3" aria-label="Nahoru">↑</button>
+          <button data-dir="2" aria-label="Vlevo">←</button>
+          <button data-dir="4" aria-label="Dolů">↓</button>
+          <button data-dir="1" aria-label="Vpravo">→</button>
         </div>
       </div>
       <aside>
@@ -49,7 +57,6 @@
         <form id="record" hidden><label>Jméno do tabulky rekordů<input id="name" maxlength="11" autocomplete="off"></label><button>Uložit výsledek</button></form>
         <label class="toggle"><input type="checkbox" id="sound" checked> Zvuk</label>
         <label class="toggle"><input type="checkbox" id="crt" checked> CRT řádkování</label>
-        <div class="pad" aria-label="Dotykové ovládání jednoho hráče"><button data-dir="3" aria-label="Nahoru">↑</button><button data-dir="2" aria-label="Vlevo">←</button><button data-dir="4" aria-label="Dolů">↓</button><button data-dir="1" aria-label="Vpravo">→</button></div>
       </aside>
     </section>
     <section class="legend" aria-labelledby="legend-title">

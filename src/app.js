@@ -2,6 +2,8 @@
   const $ = id => document.getElementById(id);
   const ctx = $('screen').getContext('2d');
   const held = new Set();
+  const heldPointers = new Map();
+  let tappedDirection = 0;
   const beeper = new Labyrinth.Beeper();
   const tune = Labyrinth.decode('tune');
   const records = [
@@ -32,7 +34,7 @@
     });
   }
   let keys = defaultKeys.slice();
-  let scene, game, view, resumeScene, remap, padDirection;
+  let scene, game, view, resumeScene, remap;
   let next = 0, nextNote = 0, note = 23, ring = 0, digit = 3, colour = 7, pendingScore;
   let gamepad = false, previousFlash;
   function show(sceneName, status, help) {
@@ -50,7 +52,8 @@
     $('record').hidden = scene !== 'record';
     document.querySelector('.pad').hidden = scene !== 'game' || game.duo;
     held.clear();
-    padDirection = 0;
+    heldPointers.clear();
+    tappedDirection = 0;
     if (scene === 'game') $('screen').focus({preventScroll: true});
   }
   function keyName(code) {
@@ -110,6 +113,9 @@
     show('game', game.duo ? 'Dva hráči' : 'Jeden hráč', help());
     game.start(view);
     view.paint(ctx);
+    if (matchMedia('(pointer: coarse)').matches) {
+      document.querySelector('.playfield').scrollIntoView({block: 'nearest'});
+    }
     next = performance.now() + (game.duo ? 47 : 88);
   }
   function joystick() {
@@ -129,10 +135,13 @@
       if (joy) return joy;
     }
     if (!game.duo) {
-      if (padDirection) return padDirection;
+      const touch = tappedDirection || Array.from(heldPointers.values()).at(-1);
+      tappedDirection = 0;
+      if (touch) return touch;
       for (const [i, arrow] of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].entries()) {
         if (held.has(arrow)) return directions[i];
       }
+      if (gamepad) return 0;
     }
     const binds = game.duo && preset !== 1 ? layouts[preset][side] : keys;
     for (let i = 0; i < 4; i++) if (held.has(binds[i])) return directions[i];
@@ -259,8 +268,15 @@
     menu();
   };
   for (const button of document.querySelectorAll('[data-dir]')) {
-    button.onpointerdown = e => { button.setPointerCapture(e.pointerId); padDirection = Number(button.dataset.dir); };
-    button.onlostpointercapture = () => { padDirection = 0; };
+    button.onpointerdown = e => {
+      tappedDirection = Number(button.dataset.dir);
+      heldPointers.set(e.pointerId, tappedDirection);
+      button.setPointerCapture(e.pointerId);
+    };
+    button.onlostpointercapture = e => heldPointers.delete(e.pointerId);
+    button.onpointercancel = e => {
+      if (heldPointers.get(e.pointerId) === tappedDirection) tappedDirection = 0;
+    };
   }
   window.addEventListener('keydown', e => {
     if (scene === 'record' || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
@@ -292,7 +308,12 @@
     else if (scene === 'game' && e.code === keys[4]) goBack();
   });
   window.addEventListener('keyup', e => held.delete(e.code));
-  window.addEventListener('blur', () => { held.clear(); padDirection = 0; if (scene === 'game') pause(); });
+  window.addEventListener('blur', () => {
+    held.clear();
+    heldPointers.clear();
+    tappedDirection = 0;
+    if (scene === 'game') pause();
+  });
   drawLegend();
   menu();
   requestAnimationFrame(tick);
