@@ -80,7 +80,18 @@ def main():
     last_life.mem[0x6DBD] = last_life.mem[0x6DF0] = 1
     elimination = capture(last_life, ELIMINATION_ROUTE, True)
     assert elimination['checkpoints'][len(ELIMINATION_ROUTE)]['over']
-    results = dict(heart=heart, threshold=threshold, duoThreshold=duo_threshold, elimination=elimination)
+    restart = start(True)
+    restart.key = (4, 8)  # R from the first two-player input read
+    restart.until(0x5E0D)
+    restart.key = None
+    restart.until(0x5F30)
+    restart.key = (8, 1)
+    restart.until(0x6564)
+    restart.key = None
+    restart.until(0x6677)
+    next_game = capture(restart, 'oo....oo....qq..oo..pp..pp..qqpp......oo....qq..aaqq..oo........'
+                                 'oooo........pp..oooo..qq....ooqq....ppaapp..ppoooo....qqaaoo......qqppaa..oo')
+    results = dict(restart=next_game, heart=heart, threshold=threshold, duoThreshold=duo_threshold, elimination=elimination)
     (ROOT / 'analysis/campaign-checks.json').write_text(json.dumps(results, indent=2) + '\n', encoding='utf-8')
 
 

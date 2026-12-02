@@ -1,4 +1,80 @@
 {
+  "restart": {
+    "route": "oo....oo....qq..oo..pp..pp..qqpp......oo....qq..aaqq..oo........oooo........pp..oooo..qq....ooqq....ppaapp..ppoooo....qqaaoo......qqppaa..oo",
+    "checkpoints": {
+      "1": {
+        "player": {
+          "position": 47426,
+          "score": 1,
+          "lives": 5,
+          "energy": 0,
+          "direction": 2,
+          "mapHash": "596a44ce9e61916c636b8422f1e21ecde76512359fddf3a31604bd0ce33bd646",
+          "screenHash": "d0b0e9de0c118e4545740e637c34e87ef04afa2d7e93222cbfa90c8be03be5f5"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": false
+      },
+      "25": {
+        "player": {
+          "position": 46927,
+          "score": 10,
+          "lives": 5,
+          "energy": 0,
+          "direction": 1,
+          "mapHash": "1c76a6dcfc8ffe8c8288d3022440a1c5cbcd105108899ca61d813fb73345d53a",
+          "screenHash": "b64a53a080662b92f6ddff40391a646a61cecbcd8610e90163425c26dfde0602"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": false
+      },
+      "52": {
+        "player": {
+          "position": 46924,
+          "score": 10,
+          "lives": 5,
+          "energy": 0,
+          "direction": 3,
+          "mapHash": "7811013c8f59820e46fbed04261f1713edce9cd09d0a88eb17642264cfb0b8e4",
+          "screenHash": "7ba30e045d61c137edf172b08ffa44c44fbc87210bf707768d1ce6bc271f85ea"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": false
+      },
+      "70": {
+        "player": {
+          "position": 46924,
+          "score": 10,
+          "lives": 5,
+          "energy": 0,
+          "direction": 3,
+          "mapHash": "4235d5133b96dac01acb33c4d7bef070166e4ce80f13d778192e1072f2c23d95",
+          "screenHash": "7ba30e045d61c137edf172b08ffa44c44fbc87210bf707768d1ce6bc271f85ea"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": false
+      },
+      "140": {
+        "player": {
+          "position": 47426,
+          "score": 19,
+          "lives": 5,
+          "energy": 0,
+          "direction": 2,
+          "mapHash": "57662851830805c9eb514133880f93513129bf4bf4711110287f986917e79381",
+          "screenHash": "16f7939d7f91819bf06815f9a6343f6b9748cefe5249ed4ed77da5fef104377f"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": false
+      }
+    },
+    "trace": "5a158a6b813a6fad59d5b471808fb7195a790b1945356d9e3cdb16e92d73e024"
+  },
   "heart": {
     "route": "oooqqqooooqqqqooqqoqqqooqqqqqooqqqqoooooooqoooooqqqqpppppppaaaaapppppppaapppaaoaaappapppqaaaaaaooaaaaqqqooaaoaaoopppaaaap",
     "checkpoints": {

@@ -12,7 +12,12 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 for (const [name, scenario] of Object.entries(scenarios)) {
   test('Z80 campaign trace: ' + name, () => {
     const duo = name === 'duoThreshold' || name === 'elimination';
-    const game = new Labyrinth.Game(duo);
+    let previousGame;
+    if (name === 'restart') {
+      previousGame = new Labyrinth.Game(true);
+      previousGame.start();
+    }
+    const game = new Labyrinth.Game(duo, previousGame);
     const screen = new Labyrinth.Display(duo ? 'duo' : 'solo');
     game.start(screen);
     if (name === 'elimination') game.players.forEach(p => { p.lives = 1; });

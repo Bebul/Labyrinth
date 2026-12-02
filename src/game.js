@@ -19,7 +19,7 @@
   }
 
   class Game {
-    constructor(duo = false) {
+    constructor(duo = false, previousGame) {
       this.duo = duo;
       this.map = decode('map');
       this.beforeMap = decode('beforeMap');
@@ -30,10 +30,21 @@
         const b = decode('secondActors');
         this.players.push(player(0xb947, 255, [...actorGroup(b, 0, 14), ...actorGroup(b, 50, 13)]));
       }
-      this.shadow = player(0x9cbe + 43 * stride + 93, 118, []);
+      // A new solo game still checks the other player's coordinates in RAM.
+      // MENU leaves this auxiliary record intact, then PLAY clears its score.
+      const lastOpponent = previousGame?.duo
+        ? previousGame.players[1 - previousGame.active]
+        : previousGame?.shadow;
+      this.shadow = player(lastOpponent?.pos ?? 0x9cbe + 43 * stride + 93,
+        lastOpponent?.lives ?? 118, []);
+      this.shadow.energy = lastOpponent?.energy ?? 0;
+      this.shadow.alive = lastOpponent?.alive ?? true;
       this.beeps = 0;
       this.active = duo ? 1 : 0;
-      this.savedScore = [2089, 0]; // BODY1 survives in the supplied menu snapshot.
+      // BODY1 is not reset at PLAY2 until the first context switch.
+      const lastArchivedScore = previousGame?.duo && previousGame.finished
+        ? 0 : previousGame?.savedScore[0] ?? 2089;
+      this.savedScore = [lastArchivedScore, 0];
       this.limit = 6500;
       this.finished = false;
       this.replenish();
