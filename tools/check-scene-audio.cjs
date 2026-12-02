@@ -6,6 +6,12 @@ module.exports = async function checkSceneAudio(browser, entry) {
     await page.goto(entry);
     await page.evaluate(() => {
       const tone = Labyrinth.Beeper.prototype.tone;
+      const schedule = Labyrinth.Beeper.prototype.schedulePulseTrain;
+      let pulse;
+      Labyrinth.Beeper.prototype.schedulePulseTrain = function(frequency, start, duration) {
+        pulse = {start, duration};
+        return schedule.call(this, frequency, start, duration);
+      };
       const large = Labyrinth.Display.prototype.large;
       const step = Labyrinth.Game.prototype.next;
       window.sceneLog = [];
@@ -13,7 +19,7 @@ module.exports = async function checkSceneAudio(browser, entry) {
         const duration = tone.call(this, delay, count, repeats);
         const scene = document.querySelector('#status').textContent;
         if (scene === 'Vlastní klávesy' || scene === 'Konec hry') {
-          sceneLog.push({type: 'sound', scene, count, repeats, time: this.context.currentTime, end: this.endTime});
+          sceneLog.push({type: 'sound', scene, count, repeats, start: pulse.start, duration: pulse.duration, end: this.endTime});
           window.sceneAudio = this;
         }
         return duration;
@@ -37,8 +43,8 @@ module.exports = async function checkSceneAudio(browser, entry) {
     for (const [i,event] of remap.entries()) {
       assert.equal(event.count, 65);
       assert.equal(event.repeats, 1);
-      assert.ok(event.end - event.time >= .25);
-      if (i) assert.ok(event.time >= remap[i-1].end);
+      assert.ok(Math.abs(event.duration - 66 * 2 * 6686 / 3500000) < 1e-9);
+      if (i) assert.ok(event.start >= remap[i-1].end);
     }
     assert.ok(await page.evaluate(() => sceneAudio.context.currentTime >= sceneLog.at(-1).end));
 
