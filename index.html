@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Labyrint · Šimkovi 1990</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="src/original.js"></script>
+  <script defer src="src/game.js"></script>
+  <script defer src="src/display.js"></script>
+  <script defer src="src/app.js"></script>
+</head>
+<body>
+  <main>
+    <header><div><h1>Labyrint</h1><p>Jan a Jakub Šimkovi · ZX Spectrum · 1990</p></div><a href="analysis/atlas.png">Atlas dlaždic ↗</a></header>
+    <section class="layout" aria-label="Hra">
+      <div class="monitor"><canvas id="screen" width="256" height="192" aria-label="Původní obraz Labyrintu">Hra vyžaduje Canvas 2D.</canvas></div>
+      <aside>
+        <h2 id="status" aria-live="polite">Hlavní menu</h2>
+        <div class="actions">
+          <button id="solo">Jeden hráč</button><button id="duo">Dva hráči</button>
+          <label id="presetLabel" hidden>Ovládání dvojice
+            <select id="preset">
+              <option value="1">1 · Klávesnice + gamepad</option>
+              <option value="2" selected>2 · ZXQA + Enter/P/K/L</option>
+              <option value="3">3 · ZXQA + M/Shift/U/J</option>
+              <option value="4">4 · AS1Q + L/Enter/9/O</option>
+            </select>
+          </label>
+          <button id="playDuo" hidden>Spustit dvojici</button>
+          <button id="pause" hidden>Pauza</button><button id="menu" hidden>Do menu</button>
+        </div>
+        <p id="controls"></p>
+        <form id="record" hidden><label>Jméno do tabulky rekordů<input id="name" maxlength="11" autocomplete="off"></label><button>Uložit výsledek</button></form>
+        <label class="sound"><input type="checkbox" id="sound" checked> Zvuk</label>
+        <div class="pad" aria-label="Dotykové ovládání jednoho hráče"><button data-dir="3" aria-label="Nahoru">↑</button><button data-dir="2" aria-label="Vlevo">←</button><button data-dir="4" aria-label="Dolů">↓</button><button data-dir="1" aria-label="Vpravo">→</button></div>
+      </aside>
+    </section>
+    <footer><span>Původní grafika</span><a href="analysis/mapa.png">Celá mapa ↗</a><a href="analysis/levy-okraj.png">Výřez u levé zdi ↗</a><a href="analysis/atlas.png">256 dlaždic a složené motivy ↗</a></footer>
+  </main>
+</body>
+</html>

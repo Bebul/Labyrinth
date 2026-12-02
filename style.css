@@ -1,0 +1,29 @@
+* { box-sizing: border-box }
+:root { color-scheme: dark; font: 16px/1.5 "Segoe UI", "Arial", sans-serif; color: #e9eee5; background: #101714; }
+body { margin: 0 }
+main { width: min(1050px, 94vw); margin: 5vh auto }
+header, footer { display: flex; align-items: center; gap: 1.4rem; border-bottom: 1px solid #48584d; padding: 1rem 0 }
+header { justify-content: space-between }
+h1 { margin: 0; font-size: clamp(2.4rem, 7vw, 4.7rem); line-height: 1.1; letter-spacing: -.05em }
+p { color: #c1ccbf }
+header p { margin: .45rem 0 }
+a { color: #c7f387; text-underline-offset: .25em }
+.layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(13rem, 1fr); gap: 2rem; margin: 2rem 0; align-items: start }
+.monitor { padding: clamp(8px, 2vw, 20px); background: #050805; border: 1px solid #465148; border-radius: 6px }
+canvas { display: block; width: 100%; aspect-ratio: 4/3; image-rendering: pixelated }
+h2 { font-size: 1.35rem; margin: 0 0 .8rem }
+.actions, form, label:not(.sound) { display: grid; gap: .55rem }
+button, select, input:not([type=checkbox]) { padding: .6rem .8rem; border: 1px solid #66796a; background: #25342b; color: inherit; border-radius: 4px; font: inherit }
+button { cursor: pointer; touch-action: manipulation }
+button:hover, button:focus-visible { background: #384c3f }
+#solo, #playDuo { color: #182312; background: #b6e97a; border-color: #b6e97a; font-weight: 650 }
+.sound { display: flex; gap: .4rem; align-items: center }
+input { accent-color: #b6e97a }
+footer { border-top: 1px solid #48584d; border-bottom: 0; flex-wrap: wrap }
+footer span { color: #b4c3b4 }
+.pad { display: grid; grid-template-columns: repeat(3, 3rem); gap: .3rem; margin-top: 1rem }
+.pad button { touch-action: none; user-select: none }
+.pad button:first-child { grid-column: 2 }
+.pad button:nth-child(2) { grid-column: 1 }
+[hidden] { display: none !important }
+@media (max-width: 720px) { main { margin: .6rem auto } .layout { grid-template-columns: 1fr; gap: 1rem; margin: 1rem 0 } header, footer { gap: .65rem } }
