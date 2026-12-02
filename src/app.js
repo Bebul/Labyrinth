@@ -34,7 +34,7 @@
     });
   }
   let keys = defaultKeys.slice();
-  let scene, game, view, resumeScene, remap;
+  let scene, game, view, resumeScene, remap, keyQueue;
   let next = 0, nextNote = 0, note = 23, ring = 0, digit = 3, colour = 7, pendingScore;
   let gamepad = false, previousFlash;
   function show(sceneName, status, help) {
@@ -196,6 +196,18 @@
     if (time >= next) {
       if (scene === 'menu') {
         ringFrame(); next = advanceDeadline(next, time, 80); dirty = true;
+      } else if (scene === 'redef' && !beeper.playing && keyQueue.length) {
+        remap.push(keyQueue.shift());
+        if (remap.length === 5) {
+          keys = remap;
+          gamepad = false;
+          show('redefDone', 'Vlastní klávesy', 'Ovládání je nastavené.');
+        } else {
+          $('controls').textContent = 'Stiskni klávesu pro ' + labels[remap.length] + '.';
+        }
+        next = time + beeper.tone(1642, 65);
+      } else if (scene === 'redefDone' && !beeper.playing) {
+        menu();
       } else if (scene === 'count') {
         if (digit < 0) run();
         else {
@@ -211,12 +223,15 @@
         if (game.finished) {
           show('over', 'Konec hry', 'Po nápisu GAMEOVER se klávesou vrať do menu.');
           colour = 7;
+          next = time + beeper.tone(1642, 21, 4);
         }
-      } else if (scene === 'over') {
+      } else if (scene === 'over' && !beeper.playing) {
         if (colour >= 0) {
           const attr = 64 + 9 * colour--;
           [...'GAMEOVER'].forEach((ch, i) => view.large(ch, (i%4)*8, 4+8*Math.floor(i/4), attr));
-          next = advanceDeadline(next, time, beeper.tone(1642, 21, 4) + (colour < 0 ? 1750 : 0));
+          // Each colour is written after its four beeps. Only the last colour
+          // is followed by a silent wait before the game accepts a key.
+          next = time + (colour < 0 ? 1750 : beeper.tone(1642, 21, 4));
           dirty = true;
         } else show('ended', 'Konec hry', 'Stiskni klávesu nebo zvol Do menu.');
       }
@@ -233,7 +248,9 @@
   function redefine() {
     beeper.unlock();
     remap = [];
+    keyQueue = [];
     show('redef', 'Vlastní klávesy', 'Stiskni klávesu pro pohyb vlevo.');
+    next = performance.now() + beeper.tone(1642, 65);
   }
   function selectJoystick() {
     beeper.unlock();
@@ -298,9 +315,8 @@
         $('controls').textContent = 'Pro „' + labels[remap.length] + '“ použij písmeno, číslici, Shift, mezerník nebo Enter.';
         return;
       }
-      remap.push(e.code); beeper.tone(1642,65);
-      if (remap.length === 5) { keys = remap; gamepad = false; menu(); }
-      else $('controls').textContent = 'Stiskni klávesu pro ' + labels[remap.length] + '.';
+      // Keep short real keystrokes while the ROM-style confirmation sounds.
+      if (remap.length + keyQueue.length < 5) keyQueue.push(e.code);
     } else if (scene === 'setup' && /^Digit[1-4]$/.test(e.code)) {
       $('preset').value = e.code.slice(-1); start(true);
     } else if (scene === 'ended') finish();

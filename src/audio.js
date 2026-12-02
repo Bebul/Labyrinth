@@ -37,12 +37,16 @@
       this.endTime = 0;
     }
 
+    get playing() {
+      return this.enabled && this.context?.state === 'running' && this.context.currentTime < this.endTime;
+    }
+
     tone(delay, count, repeats = 1) {
       const halfPeriod = 4 * delay + 118; // T-states between speaker edges
       const frequency = 3500000 / (2 * halfPeriod);
       const duration = (count + 1) / frequency;
       const spacing = duration + 0.001;
-      if (this.enabled && this.context?.state === 'running') {
+      if (this.enabled && this.context && this.context.state !== 'closed') {
         const start = Math.max(this.context.currentTime, this.endTime);
         for (let i = 0; i < repeats; i++) {
           this.schedulePulseTrain(frequency, start + i * spacing, duration);

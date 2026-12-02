@@ -13,7 +13,8 @@ const assert = require('node:assert/strict');
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     await page.clock.install();
-    await page.goto(pathToFileURL(path.resolve(__dirname, '../index.html')).href);
+    const entry = pathToFileURL(path.resolve(__dirname, '../index.html')).href;
+    await page.goto(entry);
     const pixels = () => page.locator('#screen').evaluate(canvas => canvas.toDataURL());
     const icons = await page.locator('.legend canvas').evaluateAll(canvases => canvases.map(canvas => {
       const pixels = canvas.getContext('2d').getImageData(0, 0, 8, 8).data;
@@ -80,8 +81,9 @@ const assert = require('node:assert/strict');
     await page.locator('header a').click();
     assert.equal(await page.locator('img').evaluate(img => img.naturalWidth), 1120);
     assert.deepEqual(errors, []);
-    await require('./check-audio.cjs')(browser, pathToFileURL(path.resolve(__dirname, '../index.html')).href);
-    await require('./check-touch.cjs')(browser, pathToFileURL(path.resolve(__dirname, '../index.html')).href);
+    await require('./check-audio.cjs')(browser, entry);
+    await require('./check-touch.cjs')(browser, entry);
+    await require('./check-scene-audio.cjs')(browser, entry);
     console.log('Canvas, keyboard, pause, two-player input and clock, tape, atlas, CRT and audio passed.');
   } finally { await browser.close(); }
 })().catch(err => {console.error(err); process.exitCode = 1;});
