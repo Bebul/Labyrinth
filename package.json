@@ -1,0 +1,8 @@
+{
+  "name": "labyrint-spectrum",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Canvasový port hry Labyrint pro ZX Spectrum (1990)",
+  "scripts": { "test": "node --test test/*.test.cjs" },
+  "engines": { "node": ">=20" }
+}
