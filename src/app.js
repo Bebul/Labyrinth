@@ -2,6 +2,7 @@
   const $ = id => document.getElementById(id);
   const ctx = $('screen').getContext('2d');
   const held = new Set();
+  const beeper = new Labyrinth.Beeper();
   const tune = Labyrinth.decode('tune');
   const records = [
     [2089, 'HONZAA'], [1500, 'JAKUB SIMEK'], [500, 'GARGAMEL'], [150, 'SMOULA'], [100, 'BOB A BOBEK']
@@ -31,10 +32,11 @@
     });
   }
   let keys = defaultKeys.slice();
-  let scene, game, view, resumeScene, remap, padDirection, soundContext;
+  let scene, game, view, resumeScene, remap, padDirection;
   let next = 0, nextNote = 0, note = 23, ring = 0, digit = 3, colour = 7, pendingScore;
   let gamepad = false, previousFlash;
   function show(sceneName, status, help) {
+    if (sceneName !== scene) beeper.stop();
     scene = sceneName;
     $('status').textContent = status;
     $('controls').textContent = help;
@@ -50,33 +52,6 @@
     held.clear();
     padDirection = 0;
     if (scene === 'game') $('screen').focus({preventScroll: true});
-  }
-  function audioOn() {
-    if (!$('sound').checked) return;
-    if (!soundContext) {
-      const Context = window.AudioContext || window.webkitAudioContext;
-      if (Context) soundContext = new Context();
-    }
-    soundContext?.resume().catch(() => {});
-  }
-  function tone(delay, count, repeats = 1) {
-    const frequency = 3500000 / (2 * (delay * 4 + 118));
-    const duration = (count + 1) / frequency;
-    if (soundContext?.state === 'running' && $('sound').checked) {
-      const begin = soundContext.currentTime;
-      for (let i = 0; i < repeats; i++) {
-        const osc = soundContext.createOscillator(), gain = soundContext.createGain();
-        osc.type = 'square';
-        osc.frequency.value = frequency;
-        gain.gain.value = 0.045;
-        osc.connect(gain).connect(soundContext.destination);
-        const start = begin + i * (duration + .001);
-        osc.start(start);
-        osc.stop(start + duration);
-        osc.onended = () => { osc.disconnect(); gain.disconnect(); };
-      }
-    }
-    return repeats * (duration * 1000 + 1);
   }
   function keyName(code) {
     return code.replace(/^Key|^Digit/, '').replace('Arrow','').replace('ShiftRight','Shift');
@@ -111,7 +86,7 @@
     next = nextNote = performance.now() + 80;
   }
   function selection() {
-    audioOn();
+    beeper.unlock();
     view = new Labyrinth.Display('controls');
     view.paint(ctx);
     show('setup', 'Dva hráči', 'Vyber ovládání obou hráčů, nebo stiskni číslo 1 až 4.');
@@ -121,7 +96,7 @@
       'Pohyb šipkami nebo ' + keys.slice(0, 4).map(keyName).join(' / ') + '. Postava jde dál i po uvolnění klávesy.';
   }
   function start(duo) {
-    audioOn();
+    beeper.unlock();
     game = new Labyrinth.Game(duo, game);
     view = new Labyrinth.Display(duo ? 'duo' : 'solo');
     if (duo) run();
@@ -191,8 +166,8 @@
   }
   function finish() {
     const score = game.duo ? Math.max(...game.savedScore) : game.players[0].score;
-    tone(1642, 21);
     menu(score);
+    nextNote = performance.now() + beeper.tone(1642, 21);
   }
   // Keep the game clock between animation frames. After a background stall
   // resume at normal speed instead of replaying a backlog of unseen moves.
@@ -205,7 +180,7 @@
     let dirty = false;
     if (scene === 'menu' && time >= nextNote) {
       const i = note * 4;
-      const duration = tone(tune[i]*256+tune[i+1], tune[i+2]*256+tune[i+3]);
+      const duration = beeper.tone(tune[i]*256+tune[i+1], tune[i+2]*256+tune[i+3]);
       nextNote = advanceDeadline(nextNote, time, duration);
       note = (note + 1) % (tune.length / 4);
     }
@@ -217,11 +192,11 @@
         else {
           view = new Labyrinth.Display('solo');
           view.large(String(digit--), 7, 6, 109);
-          next = advanceDeadline(next, time, tone(1642, 21, 4)); dirty = true;
+          next = advanceDeadline(next, time, beeper.tone(1642, 21, 4)); dirty = true;
         }
       } else if (scene === 'game') {
         game.next(direction(), view);
-        const length = game.beeps ? tone(1642, 21, game.beeps) : 0;
+        const length = game.beeps ? beeper.tone(1642, 21, game.beeps) : 0;
         next = advanceDeadline(next, time, (game.duo ? 47 : 88) + length);
         dirty = true;
         if (game.finished) {
@@ -232,7 +207,7 @@
         if (colour >= 0) {
           const attr = 64 + 9 * colour--;
           [...'GAMEOVER'].forEach((ch, i) => view.large(ch, (i%4)*8, 4+8*Math.floor(i/4), attr));
-          next = advanceDeadline(next, time, tone(1642, 21, 4) + (colour < 0 ? 1750 : 0));
+          next = advanceDeadline(next, time, beeper.tone(1642, 21, 4) + (colour < 0 ? 1750 : 0));
           dirty = true;
         } else show('ended', 'Konec hry', 'Stiskni klávesu nebo zvol Do menu.');
       }
@@ -247,14 +222,15 @@
     else menu(scene === 'game' || scene === 'pause' ? game.players[game.active].score : 0);
   };
   function redefine() {
-    audioOn();
+    beeper.unlock();
     remap = [];
     show('redef', 'Vlastní klávesy', 'Stiskni klávesu pro pohyb vlevo.');
   }
   function selectJoystick() {
-    audioOn();
+    beeper.unlock();
     gamepad = true;
-    tone(1642, 65);
+    beeper.stop();
+    nextNote = performance.now() + beeper.tone(1642, 65);
     $('controls').textContent = 'Gamepad zapnut. Stiskni 1 pro start.';
   }
   function saveTape() {
@@ -275,7 +251,7 @@
   $('redefine').onclick = redefine;
   $('joystick').onclick = selectJoystick;
   $('saveTape').onclick = saveTape;
-  $('sound').onchange = () => $('sound').checked ? audioOn() : soundContext?.suspend();
+  $('sound').onchange = () => beeper.setEnabled($('sound').checked);
   $('record').onsubmit = e => {
     e.preventDefault();
     const name = $('name').value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').slice(0, 11);
@@ -294,7 +270,7 @@
     if (e.key.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     held.add(e.code);
     if (e.repeat) return;
-    audioOn();
+    beeper.unlock();
     if (scene === 'menu') {
       if (e.code === 'Digit1') start(false);
       if (e.code === 'Digit2') selection();
@@ -306,7 +282,7 @@
         $('controls').textContent = 'Pro „' + labels[remap.length] + '“ použij písmeno, číslici, Shift, mezerník nebo Enter.';
         return;
       }
-      remap.push(e.code); tone(1642,65);
+      remap.push(e.code); beeper.tone(1642,65);
       if (remap.length === 5) { keys = remap; gamepad = false; menu(); }
       else $('controls').textContent = 'Stiskni klávesu pro ' + labels[remap.length] + '.';
     } else if (scene === 'setup' && /^Digit[1-4]$/.test(e.code)) {
