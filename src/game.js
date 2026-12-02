@@ -4,9 +4,14 @@
   const mapBase = 0x9858;
   const stride = 125;
   const delta = [0, 1, -1, -stride, stride];
-  const home = [0xd18f, 0xc665, 0xc0e2, 0xb7b1, 0xb0d9, 0xac77, 0x9f33,
+  const tile = {empty: 0, point: 12, mouth: 13, figure: 14, heart: 15, powered: 16, player: 17};
+  const isEnemy = id => id === tile.mouth || id === tile.figure;
+  const coordinateOrigin = 0x9cbe;
+  const sharedEnemySpawn = 0xbcb0;
+  const scoreInterval = 6500;
+  const heartAddresses = [0xd18f, 0xc665, 0xc0e2, 0xb7b1, 0xb0d9, 0xac77, 0x9f33,
     0x9f95, 0xacaf, 0xb117, 0xb7eb, 0xc148, 0xc683, 0xd1cf];
-  const wall = id => id >= 1 && id <= 11;
+  const isWall = id => id >= 1 && id <= 11;
   function actorGroup(bytes, offset, mark) {
     return Array.from({length: 10}, (_, i) => {
       const p = offset + 5 * i;
@@ -14,7 +19,7 @@
       return {start, pos: start, under: bytes[p + 4], mark};
     });
   }
-  function player(pos, lives, groups) {
+  function createPlayer(pos, lives, groups) {
     return {pos, score: 0, lives, energy: 0, direction: 100, groups, alive: true};
   }
 
@@ -23,19 +28,19 @@
       this.duo = duo;
       this.map = decode('map');
       this.beforeMap = decode('beforeMap');
-      const a = decode('actors');
-      this.players = [player(0xb943, duo ? 255 : 5,
-        [...actorGroup(a, 50, 14), ...actorGroup(a, 150, 13)])];
+      const actorData = decode('actors');
+      this.players = [createPlayer(0xb943, duo ? 255 : 5,
+        [...actorGroup(actorData, 50, tile.figure), ...actorGroup(actorData, 150, tile.mouth)])];
       if (duo) {
-        const b = decode('secondActors');
-        this.players.push(player(0xb947, 255, [...actorGroup(b, 0, 14), ...actorGroup(b, 50, 13)]));
+        const secondActors = decode('secondActors');
+        this.players.push(createPlayer(0xb947, 255, [...actorGroup(secondActors, 0, tile.figure), ...actorGroup(secondActors, 50, tile.mouth)]));
       }
       // A new solo game still checks the other player's coordinates in RAM.
       // MENU leaves this auxiliary record intact, then PLAY clears its score.
       const lastOpponent = previousGame?.duo
         ? previousGame.players[1 - previousGame.active]
         : previousGame?.shadow;
-      this.shadow = player(lastOpponent?.pos ?? 0x9cbe + 43 * stride + 93,
+      this.shadow = createPlayer(lastOpponent?.pos ?? coordinateOrigin + 43 * stride + 93,
         lastOpponent?.lives ?? 118, []);
       this.shadow.energy = lastOpponent?.energy ?? 0;
       this.shadow.alive = lastOpponent?.alive ?? true;
@@ -45,10 +50,10 @@
       const lastArchivedScore = previousGame?.duo && previousGame.finished
         ? 0 : previousGame?.savedScore[0] ?? 2089;
       this.savedScore = [lastArchivedScore, 0];
-      this.limit = 6500;
+      this.limit = scoreInterval;
       this.finished = false;
       this.replenish();
-      for (const p of this.players) this.put(p.pos, 17);
+      for (const player of this.players) this.put(player.pos, tile.player);
     }
     get(pos) {
       return pos < mapBase ? this.beforeMap[pos - mapBase + 8] : this.map[pos - mapBase];
@@ -57,56 +62,60 @@
     replenish() {
       for (let addr = 0x9c40; addr < 0xdac0; addr++) {
         const id = this.get(addr);
-        if (!id || id === 13 || id === 14 || id === 16 || id === 17) this.put(addr, 12);
+        if (id === tile.empty || isEnemy(id) || id === tile.powered || id === tile.player) {
+          this.put(addr, tile.point);
+        }
       }
-      for (const addr of home) this.put(addr, 15);
+      for (const addr of heartAddresses) this.put(addr, tile.heart);
     }
     move(input) {
-      const p = this.players[this.active];
-      const choices = [input, p.direction];
+      const player = this.players[this.active];
+      const choices = [input, player.direction];
       for (const dir of choices) {
         if (!delta[dir]) continue;
-        const next = p.pos + delta[dir];
+        const next = player.pos + delta[dir];
         const id = this.get(next);
-        if (wall(id)) continue;
-        if (id === 12) p.score = (p.score + 1) & 65535;
-        if (id === 15) p.energy = 70;
-        this.put(next, p.energy ? 16 : 17);
-        this.put(p.pos, 0);
-        p.pos = next;
-        p.direction = dir;
+        if (isWall(id)) continue;
+        if (id === tile.point) player.score = (player.score + 1) & 65535;
+        if (id === tile.heart) player.energy = 70;
+        this.put(next, player.energy ? tile.powered : tile.player);
+        this.put(player.pos, tile.empty);
+        player.pos = next;
+        player.direction = dir;
         break;
       }
     }
     relocate(actor) {
-      this.put(actor.pos, 12);
-      const target = this.relocated ? actor.start : 0xbcb0;
+      this.put(actor.pos, tile.point);
+      const target = this.relocated ? actor.start : sharedEnemySpawn;
       this.relocated = true;
       return target;
     }
-    updateActor(actor, p, other) {
+    updateActor(actor, player, other) {
       this.put(actor.pos, actor.mark);
-      const ax = (actor.pos - 0x9cbe) % stride;
-      const ay = Math.floor((actor.pos - 0x9cbe) / stride);
-      const px = (p.pos - 0x9cbe) % stride;
-      const py = Math.floor((p.pos - 0x9cbe) / stride);
+      const ax = (actor.pos - coordinateOrigin) % stride;
+      const ay = Math.floor((actor.pos - coordinateOrigin) / stride);
+      const px = (player.pos - coordinateOrigin) % stride;
+      const py = Math.floor((player.pos - coordinateOrigin) / stride);
       const dx = Math.sign(px - ax);
       const dy = stride * Math.sign(py - ay);
-      for (const step of actor.mark === 14 ? [dy, dx] : [dx, dy]) {
+      for (const step of actor.mark === tile.figure ? [dy, dx] : [dx, dy]) {
         if (!step) continue;
         let next = actor.pos + step;
-        let tile = this.get(next);
-        if (wall(tile)) continue;
-        if (tile === 13 || tile === 14) {
+        let destinationTile = this.get(next);
+        if (isWall(destinationTile)) continue;
+        if (isEnemy(destinationTile)) {
           next = this.relocate(actor);
-          tile = 12;
+          destinationTile = tile.point;
         }
-        this.put(actor.pos, [13, 14].includes(actor.under) ? 12 : actor.under);
+        this.put(actor.pos, isEnemy(actor.under) ? tile.point : actor.under);
         actor.pos = next;
-        actor.under = tile;
+        actor.under = destinationTile;
         break;
       }
-      const hit = actor.pos === p.pos ? p : actor.pos === other.pos && other.alive ? other : null;
+      let hit = null;
+      if (actor.pos === player.pos) hit = player;
+      else if (other.alive && actor.pos === other.pos) hit = other;
       if (hit) {
         if (hit.energy) hit.score = (hit.score + 1) & 65535;
         else hit.lives = (hit.lives - 1) & 255;
@@ -117,34 +126,34 @@
         }
         this.beeps++;
         actor.pos = this.relocate(actor);
-        actor.under = 12;
-        this.put(p.pos, p.energy ? 16 : 17);
+        actor.under = tile.point;
+        this.put(player.pos, player.energy ? tile.powered : tile.player);
       } else {
         this.put(actor.pos, actor.mark);
       }
       return true;
     }
     frame(view) {
-      const p = this.players[this.active];
+      const player = this.players[this.active];
       const other = this.duo ? this.players[1 - this.active] : this.shadow;
-      const score = this.duo ? (this.savedScore[0] + this.savedScore[1]) & 65535 : p.score;
+      const score = this.duo ? (this.savedScore[0] + this.savedScore[1]) & 65535 : player.score;
       if (score >= this.limit) {
-        p.lives = (p.lives + 2) & 255;
+        player.lives = (player.lives + 2) & 255;
         other.lives = (other.lives + 2) & 255;
-        this.limit = (this.limit + 6500) & 65535;
+        this.limit = (this.limit + scoreInterval) & 65535;
         this.replenish();
       }
       if (this.duo) this.savedScore[1 - this.active] = other.score;
       if (this.duo) view?.beforeDuo(this);
-      if (!p.alive) return false;
+      if (!player.alive) return false;
       this.relocated = false;
-      for (const actor of p.groups) {
-        if (!this.updateActor(actor, p, other)) return false;
+      for (const actor of player.groups) {
+        if (!this.updateActor(actor, player, other)) return false;
       }
       view?.field(this);
-      this.put(p.pos, p.energy ? 16 : 17);
-      const hadEnergy = p.energy > 0;
-      if (hadEnergy) p.energy--;
+      this.put(player.pos, player.energy ? tile.powered : tile.player);
+      const hadEnergy = player.energy > 0;
+      if (hadEnergy) player.energy--;
       view?.hud(this, hadEnergy);
       return true;
     }
