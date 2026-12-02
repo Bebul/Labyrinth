@@ -49,6 +49,7 @@
     document.querySelector('.pad').hidden = scene !== 'game' || game.duo;
     held.clear();
     padDirection = 0;
+    if (scene === 'game') $('screen').focus({preventScroll: true});
   }
   function audioOn() {
     if (!$('sound').checked) return;
@@ -121,7 +122,7 @@
     else {
       digit = 3;
       show('count', 'Jeden hráč', help());
-      next = 0;
+      next = performance.now();
     }
   }
   function run() {
@@ -141,7 +142,8 @@
   }
   function direction() {
     const side = game.active, preset = Number($('preset').value);
-    if ((!game.duo && gamepad) || (game.duo && preset === 1 && side === 1)) {
+    if (game.duo && preset === 1 && side === 1) return joystick();
+    if (!game.duo && gamepad) {
       const joy = joystick();
       if (joy) return joy;
     }
@@ -186,28 +188,35 @@
     tone(1642, 21);
     menu(score);
   }
+  // Keep the game clock between animation frames. After a background stall
+  // resume at normal speed instead of replaying a backlog of unseen moves.
+  function advanceDeadline(deadline, time, duration) {
+    if (time - deadline > 250) return time + duration;
+    return deadline + duration;
+  }
   function tick(time) {
     if (document.hidden) { requestAnimationFrame(tick); return; }
     let dirty = false;
     if (scene === 'menu' && time >= nextNote) {
       const i = note * 4;
-      nextNote = time + tone(tune[i]*256+tune[i+1], tune[i+2]*256+tune[i+3]);
+      const duration = tone(tune[i]*256+tune[i+1], tune[i+2]*256+tune[i+3]);
+      nextNote = advanceDeadline(nextNote, time, duration);
       note = (note + 1) % (tune.length / 4);
     }
     if (time >= next) {
       if (scene === 'menu') {
-        ringFrame(); next = time + 80; dirty = true;
+        ringFrame(); next = advanceDeadline(next, time, 80); dirty = true;
       } else if (scene === 'count') {
         if (digit < 0) run();
         else {
           view = new Labyrinth.Display('solo');
           view.large(String(digit--), 7, 6, 109);
-          next = time + tone(1642, 21, 4); dirty = true;
+          next = advanceDeadline(next, time, tone(1642, 21, 4)); dirty = true;
         }
       } else if (scene === 'game') {
         game.next(direction(), view);
         const length = game.beeps ? tone(1642, 21, game.beeps) : 0;
-        next = time + (game.duo ? 47 : 88) + length;
+        next = advanceDeadline(next, time, (game.duo ? 47 : 88) + length);
         dirty = true;
         if (game.finished) {
           show('over', 'Konec hry', 'Po nápisu GAMEOVER se klávesou vrať do menu.');
@@ -217,7 +226,7 @@
         if (colour >= 0) {
           const attr = 64 + 9 * colour--;
           [...'GAMEOVER'].forEach((ch, i) => view.large(ch, (i%4)*8, 4+8*Math.floor(i/4), attr));
-          next = time + tone(1642, 21, 4) + (colour < 0 ? 1750 : 0);
+          next = advanceDeadline(next, time, tone(1642, 21, 4) + (colour < 0 ? 1750 : 0));
           dirty = true;
         } else show('ended', 'Konec hry', 'Stiskni klávesu nebo zvol Do menu.');
       }
