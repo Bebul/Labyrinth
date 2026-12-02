@@ -8,6 +8,8 @@
   <script defer src="src/original.js"></script>
   <script defer src="src/game.js"></script>
   <script defer src="src/display.js"></script>
+  <script defer src="src/tape-data.js"></script>
+  <script defer src="src/tape.js"></script>
   <script defer src="src/app.js"></script>
 </head>
 <body>
@@ -23,6 +25,14 @@
         <h2 id="status" aria-live="polite">Hlavní menu</h2>
         <div class="actions">
           <button id="solo">Jeden hráč</button><button id="duo">Dva hráči</button>
+          <details id="menuOptions">
+            <summary>Další volby menu</summary>
+            <div class="actions">
+              <button id="redefine">Vlastní klávesy (R)</button>
+              <button id="joystick">Gamepad (J)</button>
+              <button id="saveTape">Stáhnout kazetu (S)</button>
+            </div>
+          </details>
           <label id="presetLabel" hidden>Ovládání dvojice
             <select id="preset">
               <option value="1">1 · Klávesnice + gamepad</option>

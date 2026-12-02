@@ -40,7 +40,7 @@
     $('controls').textContent = help;
     const menu = scene === 'menu';
     const setup = scene === 'setup';
-    for (const id of ['solo','duo']) $(id).hidden = !menu;
+    for (const id of ['solo','duo','menuOptions']) $(id).hidden = !menu;
     for (const id of ['presetLabel','playDuo']) $(id).hidden = !setup;
     $('pause').hidden = !['game','pause'].includes(scene);
     $('pause').textContent = scene === 'pause' ? 'Pokračovat' : 'Pauza';
@@ -89,7 +89,13 @@
       view.text(7, y, name.padEnd(12), attr);
       view.text(2, y, String(score).padEnd(5), view.bytes[6144 + 32*y + 2]);
     });
-    keys.forEach((code, i) => view.text(28, 17+i, keyName(code).slice(0,1), view.bytes[6144 + (17+i)*32 + 28]));
+    keys.forEach((code, i) => {
+      const {glyph} = Labyrinth.spectrumKey(code);
+      const y = 17 + i;
+      const attr = view.bytes[6144 + y * 32 + 28];
+      if (glyph >= 0x90) view.glyph(28, y, Labyrinth.keyGlyphs, (glyph - 0x90) * 8, attr);
+      else view.text(28, y, String.fromCharCode(glyph), attr);
+    });
     view.paint(ctx);
   }
   function menu(score = 0) {
@@ -116,7 +122,7 @@
   }
   function start(duo) {
     audioOn();
-    game = new Labyrinth.Game(duo);
+    game = new Labyrinth.Game(duo, game);
     view = new Labyrinth.Display(duo ? 'duo' : 'solo');
     if (duo) run();
     else {
@@ -240,11 +246,35 @@
     if (scene === 'ended' || scene === 'over') finish();
     else menu(scene === 'game' || scene === 'pause' ? game.players[game.active].score : 0);
   };
+  function redefine() {
+    audioOn();
+    remap = [];
+    show('redef', 'Vlastní klávesy', 'Stiskni klávesu pro pohyb vlevo.');
+  }
+  function selectJoystick() {
+    audioOn();
+    gamepad = true;
+    tone(1642, 65);
+    $('controls').textContent = 'Gamepad zapnut. Stiskni 1 pro start.';
+  }
+  function saveTape() {
+    const bytes = Labyrinth.createTape(records, keys, gamepad);
+    const url = URL.createObjectURL(new Blob([bytes], {type: 'application/octet-stream'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'LABYRINT.tap';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    $('controls').textContent = 'Kazeta LABYRINT.tap obsahuje sedm původních bloků, aktuální rekordy a nastavení kláves.';
+  }
   $('solo').onclick = () => start(false);
   $('duo').onclick = selection;
   $('playDuo').onclick = () => start(true);
   $('pause').onclick = pause;
   $('menu').onclick = goBack;
+  $('redefine').onclick = redefine;
+  $('joystick').onclick = selectJoystick;
+  $('saveTape').onclick = saveTape;
   $('sound').onchange = () => $('sound').checked ? audioOn() : soundContext?.suspend();
   $('record').onsubmit = e => {
     e.preventDefault();
@@ -258,7 +288,8 @@
   }
   window.addEventListener('keydown', e => {
     if (scene === 'record' || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
-    if (e.target.matches('input[type="checkbox"]') && e.code === 'Space') return;
+    if (scene !== 'redef' && e.target.matches?.('button, summary, input[type="checkbox"]') &&
+        (e.code === 'Space' || e.code === 'Enter')) return;
     if (scene === 'setup' && (e.target.tagName === 'SELECT' || e.key === 'Enter' && e.target.tagName === 'BUTTON')) return;
     if (e.key.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     held.add(e.code);
@@ -267,14 +298,16 @@
     if (scene === 'menu') {
       if (e.code === 'Digit1') start(false);
       if (e.code === 'Digit2') selection();
-      if (e.code === 'KeyJ') { gamepad = true; tone(1642,65); $('controls').textContent = 'Gamepad zapnut. Stiskni 1 pro start.'; }
-      if (e.code === 'KeyR') {
-        gamepad = false; remap = [];
-        show('redef', 'Vlastní klávesy', 'Stiskni klávesu pro pohyb vlevo.');
-      }
+      if (e.code === 'KeyJ') selectJoystick();
+      if (e.code === 'KeyR') redefine();
+      if (e.code === 'KeyS') saveTape();
     } else if (scene === 'redef') {
+      if (!Labyrinth.spectrumKey(e.code)) {
+        $('controls').textContent = 'Pro „' + labels[remap.length] + '“ použij písmeno, číslici, Shift, mezerník nebo Enter.';
+        return;
+      }
       remap.push(e.code); tone(1642,65);
-      if (remap.length === 5) { keys = remap; menu(); }
+      if (remap.length === 5) { keys = remap; gamepad = false; menu(); }
       else $('controls').textContent = 'Stiskni klávesu pro ' + labels[remap.length] + '.';
     } else if (scene === 'setup' && /^Digit[1-4]$/.test(e.code)) {
       $('preset').value = e.code.slice(-1); start(true);

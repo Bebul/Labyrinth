@@ -2,6 +2,8 @@
 const {chromium} = require('playwright');
 const {pathToFileURL} = require('node:url');
 const path = require('node:path');
+const fs = require('node:fs/promises');
+const {createHash} = require('node:crypto');
 const assert = require('node:assert/strict');
 
 (async () => {
@@ -39,6 +41,12 @@ const assert = require('node:assert/strict');
     await page.getByRole('button',{name:'Pokračovat'}).click();
     assert.equal(await page.locator('#screen').evaluate(el => el === document.activeElement), true);
     await page.getByRole('button',{name:'Do menu'}).click();
+    const downloading = page.waitForEvent('download');
+    await page.keyboard.press('s');
+    const download = await downloading;
+    assert.equal(download.suggestedFilename(), 'LABYRINT.tap');
+    const tape = await fs.readFile(await download.path());
+    assert.equal(createHash('sha256').update(tape).digest('hex'), require('../analysis/tape.json').hash);
     await page.keyboard.press('2');
     assert.equal(await page.locator('#preset').isVisible(), true);
     await page.locator('#playDuo').click();
