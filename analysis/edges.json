@@ -1,0 +1,26 @@
+[
+  {
+    "pos": 47376,
+    "state": {
+      "position": 47376,
+      "score": 0,
+      "lives": 5,
+      "energy": 0,
+      "direction": 100,
+      "mapHash": "0265a4d902ddb9d8061466061d48635017e23785480f044894f8667702ce8765",
+      "screenHash": "0b64103cf0c62404c1abb82c7abe34cf4c65d9b74f4dd3ad1072d73b5b42fa73"
+    }
+  },
+  {
+    "pos": 40126,
+    "state": {
+      "position": 40126,
+      "score": 0,
+      "lives": 4,
+      "energy": 0,
+      "direction": 100,
+      "mapHash": "d700aceff2ca2b32270c3893d6341d625b897dc56d0257dbc6908085baf92081",
+      "screenHash": "754d3be59045f564a950615e591191505b7d0e6bb0fd34cef930ab44ef2aaf22"
+    }
+  }
+]
