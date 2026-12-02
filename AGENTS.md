@@ -126,10 +126,31 @@ Při dalším převodu porovnávej stav ve stejném místě smyčky. Hraniční 
 
 [Výřez přímo z originálu u levé zdi](analysis/levy-okraj.png) je řízená zkouška s hráčem na (0,58). Výřez 152 × 152 px vykreslil původní Z80, pro prohlížení je zvětšen třikrát. Exportér porovnává všech 64 × 152 pixelů levého pásu s celkovou mapou. Referenční test navíc porovnává všech 6912 bajtů displeje ve dvou pozicích u levé zdi, včetně horního rohu. [Export obrazů](tools/atlas.py) · [Hraniční stavy](analysis/edges.json)
 
-## Spuštění a rozsah první verze portu
+## Hraní v prohlížeči
 
-Otevři [index.html](index.html) přímo z disku. Sólo se spustí tlačítkem nebo klávesou 1. Ve dvojici vyber 2 a potom předvolbu 1–4. V sólu lze kromě původních O/P/Q/A použít šipky a dotyková tlačítka. Esc hru pozastaví. Zvuk používá Web Audio, prohlížeč jej povolí po prvním vstupu uživatele. R v menu mění pět kláves. Rekordy se uchovávají v otevřené kartě. Původní kazetový výstup volby S je popsán v rozboru a ve webové verzi dosud chybí.
+Otevři [index.html](index.html) přímo z disku. Sólo se spustí tlačítkem nebo klávesou **1**. O/P/Q/A, šipky a dotykový ovladač určují směr. Postava jde dál i po uvolnění klávesy. Krátké ťuknutí na šipku si dotykový ovladač podrží do příštího kroku. **2** otevře předvolby dvojice. Hra střídá aktualizace obou hráčů, oba mohou držet svůj směr současně. Esc hru pozastaví. R v menu předefinuje pět kláves. V rozehrané hře vrací výchozí R do menu. Volba J povoluje gamepad. Nový rekord lze zapsat pod jedenáctiznakovým jménem a tabulka vydrží do zavření nebo obnovení stránky.
 
-[Herní pravidla](src/game.js) pracují s původními ID, mapou a samostatnými záznamy pronásledovatelů. [Obrazovka](src/display.js) skládá bajty ve formátu Spectra a teprve na konci je přenese na Canvas. [Ovládání a zvuk](src/app.js) převádí klávesy, gamepad, menu, odpočet a konec hry. Web používá základní interval 88 ms v sólu a 47 ms na půlkrok ve dvojici, ke kterým přidává dobu kontaktů. První dva půlkroky dvojice v simulaci trvaly 164 948 a 164 988 T-stavů. Web syntetizuje obdélníkový průběh. Přesná fáze všech tónů, synchronizace přerušení v menu a úplný průběh dlouhé partie ve dvojici zbývají k porovnání.
+Přepínač **CRT řádkování** přidává tenký tmavý proužek ke každému ze 192 původních řádků. Lze jej přepnout i v pauze a v menu. Základní obraz v Canvasu se dál generuje ve 256 × 192 pixelech. Legenda pod obrazovkou bere šest znaků přímo z atlasu, včetně obou druhů pronásledovatelů a obou podob hráče.
 
-Spusť `npm.cmd test` (Node 20 nebo novější, bez instalace balíčků). Tři přehrávané trasy obsahují dohromady 67 kontrolních stavů. Testy porovnávají pozici, směr, životy, energii, skóre a SHA-256 mapy i celého displeje. Další zkoušky pokrývají levý okraj, srdce, posílený kontakt a oba bodové prahy. Pro kontrolu skutečného prohlížeče je k dispozici `node tools/check-browser.cjs` s Playwrightem a Chromiem. Cestu k instalaci Chrome lze zadat v `CHROME_PATH`.
+[Herní pravidla](src/game.js) pracují s původními ID a adresami buněk. [Obrazovka](src/display.js) skládá bajty ve formátu Spectra a teprve na konci je přenese na Canvas. [Ovládání a přechody](src/app.js) propojují klávesnici, gamepad, menu, odpočet a konec hry. JavaScript běží přímo v prohlížeči. Referenční Python a SkoolKit slouží k obnově podkladů a ověřování.
+
+**Časování.** Web odměřuje termíny kroků mezi snímky prohlížeče. Základ je 88 ms v sólu a 47 ms na půlkrok ve dvojici, k tomu doba zvuku kontaktů. První dva půlkroky dvojice v simulaci trvaly 164 948 a 164 988 T-stavů. Po vyřazení jednoho hráče se jeho šipky a životy dál překreslují. Přeskočená část vede rovnou k aktualizaci přeživšího bez dalšího čekání na vstup. Originál má délku jednotlivých kroků proměnlivou podle průchodu kódem a synchronní práce zvuku.
+
+**Zvuk.** [Jednobitový reproduktor](src/audio.js) přepočítá argumenty ROM na výšku a počet period obdélníkového tónu. První vstup hráče zpřístupní Web Audio. Ztlumení, pauza a návrat do menu zastaví hrající i předem naplánované tóny. V simulovaném tempu zůstává započítána délka zvuků také při vypnutém reproduktoru.
+
+**Kazeta.** Klávesa S a stejnojmenná volba v menu stáhnou `LABYRINT.tap`. Exportér skládá všech sedm bloků, propočte jejich kontrolní součty a do programového bloku zapíše aktuální rekordy, jejich jména a ovládání. Ostatní pracovní bajty vycházejí ze zachycené volby S v dodaném snapshotu. Výchozí export má 32 809 bajtů a SHA-256 `4d7f5ed2ae292513d17a7f6d9d14b7154be30966c042b9e9f12ed353948d0d40`. Shoduje se s bajty skutečně zpracovanými původní ROM včetně neobvyklého třetího bloku o 7205 bajtech s příznakem 0. [Implementace TAP](src/tape.js) · [Měření zápisu ROM](tools/export_tape.py) · [Sedm kontrolních součtů](analysis/tape.json)
+
+## Jak ověřit změnu
+
+Spusť `npm.cmd test` (Node 20 nebo novější, bez instalace balíčků). Při změně herních pravidel sleduj vždy ve stejném místě smyčky pozici, směr, životy, energii, skóre a SHA-256 mapy i celého displeje. Tři základní trasy mají dohromady 67 kontrolních stavů. Dvě další polohy u levé zdi kontrolují přechod do předchozího paměťového řádku.
+
+| Delší nebo hraniční zkouška | Vstupy a pozorovaný výsledek na Z80 i v JavaScriptu |
+|---|---|
+| Srdce v bludišti | 121 vstupů ze startu. Srdce v kroku 52, hon na příšery, poslední jednotka energie, konečné skóre 106 a 4 životy. |
+| Vyřazení ve dvojici | Na první hranici vstupu jsou řízeně nastaveny poslední životy obou hráčů. Dalších 276 vstupů zahrnuje vyřazení jednoho hráče, pokračování zbývajícího a GAMEOVER s 32 body. |
+| Návrat ze dvojice do sóla | Po návratu klávesou R následuje 140 sólových vstupů. Kontrola zachycuje i pomocný záznam druhého hráče uchovaný v RAM mezi partiemi. |
+| Bodové prahy | Řízené nastavení skóre na 6500 v sólu a odložených výsledků na 3500 a 3000 ve dvojici. Ověřují se doplněná mapa, nový práh 13 000, přírůstek životů i ukazatele v obou oknech. |
+
+[Generátor tras](tools/campaign_checks.py) ukládá čitelné mezistavy a kontrolní součet všech po sobě jdoucích pozorování každé trasy. [Výsledky](analysis/campaign-checks.json) · [Test herních pravidel](test/campaign.test.cjs)
+
+S Playwrightem a Chromiem spustí `node tools/check-browser.cjs` kontrolu současných vstupů dvojice, krátkého dotyku na mobilním plátně, pauzy, legendy, CRT, skutečných uzlů Web Audio a stažení kazety přes uživatelské rozhraní. `node tools/check-scenes.cjs` odehraje přirozenou trasu až do smrti a druhou až k zápisu rekordu. Každý ze čtyř obrazů odpočtu a všech osm barevných fází GAMEOVER porovnává po všech pixelech RGBA s původním Z80. Vlastní instalaci Chrome lze zadat v `CHROME_PATH`. [Referenční obrazy scén – SHA-256](analysis/scenes.json) · [Jejich obnova](tools/scene_checks.py)
