@@ -14,7 +14,11 @@
   <main>
     <header><div><h1>Labyrint</h1><p>Jan a Jakub Šimkovi · ZX Spectrum · 1990</p></div><a href="analysis/atlas.png">Atlas dlaždic ↗</a></header>
     <section class="layout" aria-label="Hra">
-      <div class="monitor"><canvas id="screen" width="256" height="192" aria-label="Původní obraz Labyrintu">Hra vyžaduje Canvas 2D.</canvas></div>
+      <div class="monitor">
+        <div class="picture">
+          <canvas id="screen" width="256" height="192" aria-label="Původní obraz Labyrintu">Hra vyžaduje Canvas 2D.</canvas>
+        </div>
+      </div>
       <aside>
         <h2 id="status" aria-live="polite">Hlavní menu</h2>
         <div class="actions">
@@ -32,9 +36,21 @@
         </div>
         <p id="controls"></p>
         <form id="record" hidden><label>Jméno do tabulky rekordů<input id="name" maxlength="11" autocomplete="off"></label><button>Uložit výsledek</button></form>
-        <label class="sound"><input type="checkbox" id="sound" checked> Zvuk</label>
+        <label class="toggle"><input type="checkbox" id="sound" checked> Zvuk</label>
+        <label class="toggle"><input type="checkbox" id="crt" checked> CRT řádkování</label>
         <div class="pad" aria-label="Dotykové ovládání jednoho hráče"><button data-dir="3" aria-label="Nahoru">↑</button><button data-dir="2" aria-label="Vlevo">←</button><button data-dir="4" aria-label="Dolů">↓</button><button data-dir="1" aria-label="Vpravo">→</button></div>
       </aside>
+    </section>
+    <section class="legend" aria-labelledby="legend-title">
+      <h2 id="legend-title">Legenda</h2>
+      <ul>
+        <li><canvas data-tile="17" width="8" height="8" aria-hidden="true"></canvas><div><strong>Hráč</strong><span>Po uvolnění klávesy jde dál posledním směrem.</span></div></li>
+        <li><canvas data-tile="12" width="8" height="8" aria-hidden="true"></canvas><div><strong>Bod</strong><span>Průchod přes zelený bod přidá 1 ke skóre.</span></div></li>
+        <li><canvas data-tile="15" width="8" height="8" aria-hidden="true"></canvas><div><strong>Srdce</strong><span>Nastaví energii na 70 vlastních kroků.</span></div></li>
+        <li><canvas data-tile="16" width="8" height="8" aria-hidden="true"></canvas><div><strong>Posílený hráč</strong><span>Za střet získá bod a protivník se přemístí.</span></div></li>
+        <li><canvas data-tile="13" width="8" height="8" aria-hidden="true"></canvas><div><strong>Tlama</strong><span>Nejdřív se tě snaží dohnat vodorovně.</span></div></li>
+        <li><canvas data-tile="14" width="8" height="8" aria-hidden="true"></canvas><div><strong>Postavička</strong><span>Nejdřív míří svisle. Bez energie stojí střet s oběma druhy jeden život.</span></div></li>
+      </ul>
     </section>
     <footer><span>Původní grafika</span><a href="analysis/mapa.png">Celá mapa ↗</a><a href="analysis/levy-okraj.png">Výřez u levé zdi ↗</a><a href="analysis/atlas.png">256 dlaždic a složené motivy ↗</a></footer>
   </main>

@@ -14,6 +14,22 @@
   };
   const labels = ['vlevo', 'vpravo', 'nahoru', 'dolů', 'návrat do menu'];
   const directions = [2, 1, 3, 4];
+  function drawLegend() {
+    const icons = document.querySelectorAll('canvas[data-tile]');
+    const tiles = Labyrinth.decode('tiles');
+    const display = new Labyrinth.Display('menu');
+    const sheet = document.createElement('canvas');
+    sheet.width = 256;
+    sheet.height = 192;
+    icons.forEach((canvas, column) => {
+      const start = Number(canvas.dataset.tile) * 9;
+      display.glyph(column, 0, tiles, start, tiles[start + 8]);
+    });
+    display.paint(sheet.getContext('2d'));
+    icons.forEach((canvas, column) => {
+      canvas.getContext('2d').drawImage(sheet, column * 8, 0, 8, 8, 0, 0, 8, 8);
+    });
+  }
   let keys = defaultKeys.slice();
   let scene, game, view, resumeScene, remap, padDirection, soundContext;
   let next = 0, nextNote = 0, note = 23, ring = 0, digit = 3, colour = 7, pendingScore;
@@ -233,6 +249,7 @@
   }
   window.addEventListener('keydown', e => {
     if (scene === 'record' || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
+    if (e.target.matches('input[type="checkbox"]') && e.code === 'Space') return;
     if (scene === 'setup' && (e.target.tagName === 'SELECT' || e.key === 'Enter' && e.target.tagName === 'BUTTON')) return;
     if (e.key.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     held.add(e.code);
@@ -258,6 +275,7 @@
   });
   window.addEventListener('keyup', e => held.delete(e.code));
   window.addEventListener('blur', () => { held.clear(); padDirection = 0; if (scene === 'game') pause(); });
+  drawLegend();
   menu();
   requestAnimationFrame(tick);
 })();
