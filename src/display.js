@@ -32,7 +32,8 @@
     }
     beforeDuo(game) {
       const [left, right] = game.players;
-      const leftLeads = game.active ? left.score >= right.score : left.score > right.score;
+      // JEJAKE draws before the context switch and reads the other archived score.
+      const leftLeads = game.active ? left.score >= game.savedScore[1] : game.savedScore[0] > right.score;
       const leftAttr = leftLeads ? 109 : 9;
       const rightAttr = leftLeads ? 9 : 109;
       for (const addr of [0x586e,0x588f,0x58b0,0x58d1,0x58f0,0x590f,0x592e]) this.bytes[addr - 0x4000] = leftAttr;

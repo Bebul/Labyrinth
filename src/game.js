@@ -31,6 +31,7 @@
         this.players.push(player(0xb947, 255, [...actorGroup(b, 0, 14), ...actorGroup(b, 50, 13)]));
       }
       this.shadow = player(0x9cbe + 43 * stride + 93, 118, []);
+      this.beeps = 0;
       this.active = duo ? 1 : 0;
       this.savedScore = [2089, 0]; // BODY1 survives in the supplied menu snapshot.
       this.limit = 6500;
@@ -113,7 +114,6 @@
       return true;
     }
     frame(view) {
-      this.beeps = 0;
       const p = this.players[this.active];
       const other = this.duo ? this.players[1 - this.active] : this.shadow;
       const score = this.duo ? (this.savedScore[0] + this.savedScore[1]) & 65535 : p.score;
@@ -124,9 +124,9 @@
         this.replenish();
       }
       if (this.duo) this.savedScore[1 - this.active] = other.score;
+      if (this.duo) view?.beforeDuo(this);
       if (!p.alive) return false;
       this.relocated = false;
-      if (this.duo) view?.beforeDuo(this);
       for (const actor of p.groups) {
         if (!this.updateActor(actor, p, other)) return false;
       }
@@ -140,8 +140,13 @@
     next(input, view) {
       if (this.finished) return;
       if (this.ready) this.move(input);
-      if (this.duo) this.active = 1 - this.active;
-      this.ready = this.frame(view);
+      this.beeps = 0;
+      // The Z80 skips the input read of an eliminated player and immediately
+      // switches context again. It still prints their life counter and arrows.
+      do {
+        if (this.duo) this.active = 1 - this.active;
+        this.ready = this.frame(view);
+      } while (!this.ready && !this.finished);
     }
     start(view) {
       this.ready = this.frame(view);

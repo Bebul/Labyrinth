@@ -1,0 +1,222 @@
+{
+  "heart": {
+    "route": "oooqqqooooqqqqooqqoqqqooqqqqqooqqqqoooooooqoooooqqqqpppppppaaaaapppppppaapppaaoaaappapppqaaaaaaooaaaaqqqooaaoaaoopppaaaap",
+    "checkpoints": {
+      "1": {
+        "player": {
+          "position": 47426,
+          "score": 1,
+          "lives": 5,
+          "energy": 0,
+          "direction": 2,
+          "mapHash": "596a44ce9e61916c636b8422f1e21ecde76512359fddf3a31604bd0ce33bd646",
+          "screenHash": "d0b0e9de0c118e4545740e637c34e87ef04afa2d7e93222cbfa90c8be03be5f5"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": false
+      },
+      "25": {
+        "player": {
+          "position": 45790,
+          "score": 25,
+          "lives": 5,
+          "energy": 0,
+          "direction": 3,
+          "mapHash": "d510d9a2b7da9f5df145d7ed7153d92cacf872060fdf216fbc91cb13f51df272",
+          "screenHash": "be6b159c61661fc39ddfa86d911182cd4f75821e475548842fbcdc8020935e5e"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": false
+      },
+      "52": {
+        "player": {
+          "position": 44151,
+          "score": 51,
+          "lives": 4,
+          "energy": 69,
+          "direction": 3,
+          "mapHash": "10f92bc7ac1d098e8551e89891db2269522a5f5c6e67f2136792fbcab6f4320e",
+          "screenHash": "f4c4331d1672c4a8da6200aabc90c0b68e8e471e037c5e4c22cbedb13ce8cabd"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": false
+      },
+      "70": {
+        "player": {
+          "position": 44789,
+          "score": 63,
+          "lives": 4,
+          "energy": 51,
+          "direction": 1,
+          "mapHash": "9aa61c7b78b13bbf191bbeb58eed1b7da966019a83bc35c6cfab2864a8b67877",
+          "screenHash": "5d5eb5b855dc93dde09192f6bac2ecddca92e2b0b1144b634429d95c9246088e"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": false
+      },
+      "121": {
+        "player": {
+          "position": 47544,
+          "score": 106,
+          "lives": 4,
+          "energy": 0,
+          "direction": 1,
+          "mapHash": "62ca999980e57eb42c486a4b014262390cd2eddcab46a585ea7f843e837edeaf",
+          "screenHash": "a1357c7dd8f1c8445c1ba46d34c7f01b0add5952930000f1365164b8c58e9dbd"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": false
+      }
+    },
+    "trace": "118e2247b4f00dd37b7771f7f70526b953ac40ae18c057a1b476f679cb2bacb5"
+  },
+  "threshold": {
+    "route": "...",
+    "checkpoints": {
+      "1": {
+        "player": {
+          "position": 47427,
+          "score": 6500,
+          "lives": 7,
+          "energy": 0,
+          "direction": 100,
+          "mapHash": "c50c5b9957912703d62bc966d0a201eca074aa88e6d5732545fee76dfcdce9f0",
+          "screenHash": "264b048c72755ba9c7b147a6bdde9558fbbb19fba9aaf5edc57ebd3d69320a27"
+        },
+        "limit": 13000,
+        "right": false,
+        "over": false
+      },
+      "3": {
+        "player": {
+          "position": 47427,
+          "score": 6500,
+          "lives": 7,
+          "energy": 0,
+          "direction": 100,
+          "mapHash": "e0c95e7e15831e893c68c308ebab5d06984e6f675bbdb300051f8c6a0174b4df",
+          "screenHash": "7fd9ef22394fc2993ee964c0fd66590926f03d52752e0677e8bcf62b34878db9"
+        },
+        "limit": 13000,
+        "right": false,
+        "over": false
+      }
+    },
+    "trace": "529ffab9172350bf0fcbf6550b694de5ab4ba98f5f6bd6c1346f87c4b2905145"
+  },
+  "duoThreshold": {
+    "route": "....",
+    "checkpoints": {
+      "1": {
+        "player": {
+          "position": 47427,
+          "score": 0,
+          "lives": 1,
+          "energy": 0,
+          "direction": 100,
+          "mapHash": "f08b3033f41dcd9f7e82ec871b2de3d29c7cd0a91ebf8b0084b923dcd5b42b60",
+          "screenHash": "e11e29bf760653fcad3c30e1769e26c50e08cd2ef4b5e23433dd350652e6e14a"
+        },
+        "limit": 13000,
+        "right": false,
+        "over": false
+      },
+      "4": {
+        "player": {
+          "position": 47431,
+          "score": 0,
+          "lives": 1,
+          "energy": 0,
+          "direction": 100,
+          "mapHash": "5d4543ef52cdafba3084708e3ab0c5f941dbb09a8f6ba1625ffa1a71d2ea58ea",
+          "screenHash": "921d81f1be7c67ff6035dbf098d5abfe7d531e78e57c82f0b6a2111e713d0a01"
+        },
+        "limit": 13000,
+        "right": true,
+        "over": false
+      }
+    },
+    "trace": "0b1a95d79e54ef2b93fe4d4127e73ae44c11042dbe861a58f27e24a2edb07886"
+  },
+  "elimination": {
+    "route": "lllllllllllllllllllllllllllllllllllllllllllllllllllllll.uuld.drldlulldur.u.rrlrrudlululrrlrlr.l..dddrdll.lrr..uudd..rulrdldluuuurrud.lrrldul.lu.lddlurlrll.rdudlr.rluuru.lr.r..ru.lrrdddl..r.lrudruurdldu.lur.d.rddurulrr.dll...uu.ddddlrrlududddullll.uulr.drdulruururlldldldlduld.",
+    "checkpoints": {
+      "1": {
+        "player": {
+          "position": 47427,
+          "score": 0,
+          "lives": 1,
+          "energy": 0,
+          "direction": 100,
+          "mapHash": "9ccbbfdb3644d047219bfcfc4ca72eec0d4408178ab05f4e6540e8ea79c3f1b8",
+          "screenHash": "b3328b9dacb28c86042e341df68f13ea77dd9389f6dddcd05bded45adfffdb93"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": false
+      },
+      "25": {
+        "player": {
+          "position": 47424,
+          "score": 3,
+          "lives": 1,
+          "energy": 0,
+          "direction": 2,
+          "mapHash": "cef9129d8a3540f706f85791a5078f87038490eaeddb6e29b7dcdc2e52aa0f79",
+          "screenHash": "8ce92ec640888812005878436e7429a937d4b1f569e666ea7540829494ac1f1b"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": false
+      },
+      "52": {
+        "player": {
+          "position": 47431,
+          "score": 0,
+          "lives": 1,
+          "energy": 0,
+          "direction": 100,
+          "mapHash": "b57e31097ee12cd75b871887207eb4b2e652212a97513334cd7accbf5bd9c82e",
+          "screenHash": "8ce92ec640888812005878436e7429a937d4b1f569e666ea7540829494ac1f1b"
+        },
+        "limit": 6500,
+        "right": true,
+        "over": false
+      },
+      "70": {
+        "player": {
+          "position": 46931,
+          "score": 4,
+          "lives": 1,
+          "energy": 0,
+          "direction": 3,
+          "mapHash": "7ca36f7935e4d7c25f403d39c315916101a104cbb226b0ee970322e6daa63716",
+          "screenHash": "0faab1b8100247f95c564dd6846d84674b65c9435ac9c75af54265706362356f"
+        },
+        "limit": 6500,
+        "right": true,
+        "over": false
+      },
+      "276": {
+        "player": {
+          "position": 46795,
+          "score": 32,
+          "lives": 0,
+          "energy": 0,
+          "direction": 4,
+          "mapHash": "cc39c0a5e71fcad90e970d2a2110894a77a52eb2880a5cdcf4cbd07dc703bfbc",
+          "screenHash": "3bfae6ff42a1ce08c7240742d5693323b6e89d8fe8109bb2a401abc617da27d2"
+        },
+        "limit": 6500,
+        "right": false,
+        "over": true
+      }
+    },
+    "trace": "24cc82c379b2dfe74104ea0bc4e812d4df7d66fc39efa7e5808260e691a99116"
+  }
+}
