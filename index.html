@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Labyrint · Šimkovi 1990</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="src/original.js"></script>
+  <script defer src="src/game.js"></script>
+  <script defer src="src/display.js"></script>
+  <script defer src="src/tape-data.js"></script>
+  <script defer src="src/tape.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/network-game.js"></script>
+  <script defer src="src/network-room.js"></script>
+  <script defer src="src/network-view.js"></script>
+  <script defer src="src/network-ui.js"></script>
+  <script defer src="src/app.js"></script>
+</head>
+<body>
+  <main>
+    <header><div><h1>Labyrint</h1><p>Jan a Jakub Šimkovi · ZX Spectrum · 1990</p></div><a href="analysis/atlas.png">Atlas dlaždic ↗</a></header>
+    <section class="layout" aria-label="Hra">
+      <div class="playfield">
+        <div class="monitor">
+          <div class="picture">
+            <canvas id="screen" width="256" height="192" tabindex="-1" aria-label="Původní obraz Labyrintu">Hra vyžaduje Canvas 2D.</canvas>
+          </div>
+        </div>
+        <div id="net-board" hidden></div>
+        <section id="net-lobby" hidden aria-label="Připojení hráči">
+          <p id="net-players" aria-live="polite"></p>
+          <div id="net-invite" hidden>
+            <canvas id="net-qr" width="160" height="160" aria-label="QR kód pozvánky"></canvas>
+            <label>Odkaz pro spoluhráče<input id="net-url" readonly></label>
+            <div class="actions"><button id="net-copy">Kopírovat odkaz</button><button id="net-share" hidden>Sdílet pozvánku</button></div>
+          </div>
+          <button id="net-start" disabled>Spustit síťovou hru</button>
+        </section>
+        <ol id="net-results" hidden aria-label="Konečné pořadí"></ol>
+        <div class="pad" aria-label="Dotykové ovládání jednoho hráče">
+          <button data-dir="3" aria-label="Nahoru">↑</button>
+          <button data-dir="2" aria-label="Vlevo">←</button>
+          <button data-dir="4" aria-label="Dolů">↓</button>
+          <button data-dir="1" aria-label="Vpravo">→</button>
+        </div>
+      </div>
+      <aside>
+        <h2 id="status" aria-live="polite">Hlavní menu</h2>
+        <div class="actions">
+          <button id="solo">Jeden hráč</button><button id="duo">Dva na jedné obrazovce</button><button id="online">Po síti · 2–4 hráči</button>
+          <details id="menuOptions">
+            <summary>Další volby menu</summary>
+            <div class="actions">
+              <button id="redefine">Vlastní klávesy (R)</button>
+              <button id="joystick">Gamepad (J)</button>
+              <button id="saveTape">Stáhnout kazetu (S)</button>
+            </div>
+          </details>
+          <label id="presetLabel" hidden>Ovládání dvojice
+            <select id="preset">
+              <option value="1">1 · Klávesnice + gamepad</option>
+              <option value="2" selected>2 · ZXQA + Enter/P/K/L</option>
+              <option value="3">3 · ZXQA + M/Shift/U/J</option>
+              <option value="4">4 · AS1Q + L/Enter/9/O</option>
+            </select>
+          </label>
+          <button id="playDuo" hidden>Spustit dvojici</button>
+          <button id="pause" hidden>Pauza</button><button id="menu" hidden>Do menu</button>
+        </div>
+        <p id="controls"></p>
+        <form id="record" hidden><label>Jméno do tabulky rekordů<input id="name" maxlength="11" autocomplete="off"></label><button>Uložit výsledek</button></form>
+        <label class="toggle"><input type="checkbox" id="sound" checked> Zvuk</label>
+        <label class="toggle"><input type="checkbox" id="crt" checked> CRT řádkování</label>
+      </aside>
+    </section>
+    <section class="legend" aria-labelledby="legend-title">
+      <h2 id="legend-title">Legenda</h2>
+      <ul>
+        <li><canvas data-tile="17" width="8" height="8" aria-hidden="true"></canvas><div><strong>Hráč</strong><span>Po uvolnění klávesy jde dál posledním směrem.</span></div></li>
+        <li><canvas data-tile="12" width="8" height="8" aria-hidden="true"></canvas><div><strong>Bod</strong><span>Průchod přes zelený bod přidá 1 ke skóre.</span></div></li>
+        <li><canvas data-tile="15" width="8" height="8" aria-hidden="true"></canvas><div><strong>Srdce</strong><span>Nastaví energii na 70 vlastních kroků.</span></div></li>
+        <li><canvas data-tile="16" width="8" height="8" aria-hidden="true"></canvas><div><strong>Posílený hráč</strong><span>Za střet získá bod a protivník se přemístí.</span></div></li>
+        <li><canvas data-tile="13" width="8" height="8" aria-hidden="true"></canvas><div><strong>Tlama</strong><span>Nejdřív se tě snaží dohnat vodorovně.</span></div></li>
+        <li><canvas data-tile="14" width="8" height="8" aria-hidden="true"></canvas><div><strong>Postavička</strong><span>Nejdřív míří svisle. Bez energie stojí střet s oběma druhy jeden život.</span></div></li>
+      </ul>
+    </section>
+    <footer><span>Původní grafika</span><a href="analysis/mapa.png">Celá mapa ↗</a><a href="analysis/levy-okraj.png">Výřez u levé zdi ↗</a><a href="analysis/atlas.png">256 dlaždic a složené motivy ↗</a></footer>
+  </main>
+</body>
+</html>
