@@ -1,5 +1,5 @@
 (() => {
-  const protocol = 'labyrint-2';
+  const protocol = 'labyrint-3';
   const clock = () => performance.now();
   const validIds = ids => Array.isArray(ids) && ids.length >= 2 && ids.length <= 4 &&
     ids[0] === 0 && ids.every((id,i) => Number.isInteger(id) && id >= 0 && id < 4 && (!i || ids[i-1] < id));

@@ -1,6 +1,6 @@
 (() => {
   const base = 0x9858, origin = 0x9cbe, stride = 125, middle = 0xbcb0;
-  const starts = [0xb943, 0xb947, 0xb943 - 3 * stride, 0xb947 - 3 * stride];
+  const starts = [0xb943, 0xb947, origin + 56 * stride + 50, origin + 56 * stride + 56];
   const steps = [0, 1, -1, -stride, stride];
   const point = 12, heart = 15;
   const isWall = id => id >= 1 && id <= 11;

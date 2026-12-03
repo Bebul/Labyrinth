@@ -23,6 +23,27 @@ test('each colour gets ten distinct original spawns and five actors of each type
   }
 });
 
+test('the opening chase gives the third and fourth players time to enter the maze', () => {
+  for (const roster of [[0,1,2], [0,1,2,3]]) {
+    for (const direction of [0,1,2]) {
+      const peers = roster.map(id => new NetworkGame(roster, id));
+      for (let step = 0; step < 160; step++) {
+        const frames = peers.map((peer, id) => peer.tick(id < 2 ? 0 : direction));
+        for (const [id, frame] of frames.entries()) {
+          assert.equal(frame.state.lives, 5, 'opening hit on player ' + (id+1) + ' at step ' + (step+1));
+          if (!step && id >= 2) assert.equal(frame.state.direction, direction);
+          for (const peer of peers) if (peer.local !== id) peer.receive(id, frame);
+          for (const reset of frame.resets) {
+            if (peers[0].confirmReset(reset)) {
+              for (const guest of peers.slice(1)) guest.confirmReset(reset);
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
 test('250 ms transit allows immediate movement and both simultaneous pickups', () => {
   const games = copies(), queue = [];
   const dest = cell(50,58);
