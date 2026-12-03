@@ -50,10 +50,10 @@
     document.querySelector('.monitor').hidden = online;
     $('net-lobby').hidden = scene !== 'netLobby';
     $('net-board').hidden = scene !== 'netGame';
-    $('net-results').hidden = scene !== 'netEnd';
+    $('net-entry').hidden = scene !== 'netEntry';
     $('pause').hidden = !['game','pause','netGame'].includes(scene);
     $('pause').textContent = scene === 'pause' ? 'Pokračovat' : scene === 'netGame' ? 'Přejít mezi diváky' : 'Pauza';
-    $('menu').textContent = scene === 'netGame' && network.room?.host ? 'Ukončit místnost' : 'Do menu';
+    $('menu').textContent = ['netLobby','netGame'].includes(scene) && network.room ? (network.room.host ? 'Ukončit místnost' : 'Opustit místnost') : 'Do menu';
     $('menu').hidden = menu || scene === 'record';
     $('record').hidden = scene !== 'record';
     document.querySelector('.pad').hidden = scene !== 'netGame' && (scene !== 'game' || game.duo);
@@ -280,7 +280,7 @@
     $('controls').textContent = 'Kazeta LABYRINT.tap obsahuje sedm původních bloků, aktuální rekordy a nastavení kláves.';
   }
   const network = new Labyrinth.NetworkUI(show, menu, direction, hits => beeper.tone(1642, 21, hits));
-  $('online').onclick = () => { beeper.unlock(); network.open(null); };
+  $('online').onclick = () => { beeper.unlock(); network.entry(); };
   $('solo').onclick = () => start(false);
   $('duo').onclick = selection;
   $('playDuo').onclick = () => start(true);
@@ -309,7 +309,7 @@
     };
   }
   window.addEventListener('keydown', e => {
-    if (scene === 'record' || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
+    if (scene === 'netEntry' || e.target.matches?.('input:not([type="checkbox"])') || scene === 'record' || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
     if (scene !== 'redef' && e.target.matches?.('button, summary, input[type="checkbox"]') &&
         (e.code === 'Space' || e.code === 'Enter')) return;
     if (scene === 'setup' && (e.target.tagName === 'SELECT' || e.key === 'Enter' && e.target.tagName === 'BUTTON')) return;
@@ -352,6 +352,6 @@
   drawLegend();
   menu();
   const invitation = new URLSearchParams(location.hash.slice(1)).get('room');
-  if (invitation) network.open(invitation);
+  if (invitation) network.entry(invitation);
   requestAnimationFrame(tick);
 })();

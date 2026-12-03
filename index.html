@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Labyrint · Šimkovi 1990</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
   <script defer src="src/original.js"></script>
   <script defer src="src/game.js"></script>
   <script defer src="src/display.js"></script>
@@ -12,10 +12,10 @@
   <script defer src="src/tape.js"></script>
   <script defer src="src/audio.js"></script>
   <script defer src="src/network-game.js"></script>
-  <script defer src="src/network-room.js"></script>
-  <script defer src="src/network-view.js"></script>
-  <script defer src="src/network-ui.js?v=2"></script>
-  <script defer src="src/app.js"></script>
+  <script defer src="src/network-room.js?v=3"></script>
+  <script defer src="src/network-view.js?v=3"></script>
+  <script defer src="src/network-ui.js?v=3"></script>
+  <script defer src="src/app.js?v=3"></script>
 </head>
 <body>
   <main>
@@ -27,17 +27,33 @@
             <canvas id="screen" width="256" height="192" tabindex="-1" aria-label="Původní obraz Labyrintu">Hra vyžaduje Canvas 2D.</canvas>
           </div>
         </div>
+        <form id="net-entry" hidden>
+          <label>Tvoje jméno<input id="net-name" required maxlength="24" autocomplete="nickname"></label>
+          <label>Kód místnosti nebo pozvánka<input id="net-room" autocomplete="off" spellcheck="false" placeholder="Osm znaků nebo odkaz"></label>
+          <div class="net-buttons">
+            <button type="submit" id="net-join">Připojit se</button>
+            <button type="button" id="net-create">Založit místnost</button>
+          </div>
+        </form>
         <div id="net-board" hidden></div>
         <section id="net-lobby" hidden aria-label="Připojení hráči">
-          <p id="net-players" aria-live="polite"></p>
+          <section id="net-results" hidden>
+            <h2 id="net-winner"></h2>
+            <table><caption>Výsledky poslední partie</caption>
+              <thead><tr><th scope="col">Pořadí</th><th scope="col">Hráč</th><th scope="col">Body</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </section>
+          <h2>Hráči v místnosti <span id="net-count"></span></h2>
+          <ul id="net-players" aria-live="polite"></ul>
+          <button id="net-start" disabled>Spustit síťovou hru</button>
+          <p id="net-room-label" hidden>Kód místnosti <strong id="net-code"></strong></p>
           <div id="net-invite" hidden>
             <canvas id="net-qr" width="160" height="160" aria-label="QR kód pozvánky"></canvas>
             <label>Odkaz pro spoluhráče<input id="net-url" readonly></label>
             <div class="actions"><button id="net-copy">Kopírovat odkaz</button><button id="net-share" hidden>Sdílet pozvánku</button></div>
           </div>
-          <button id="net-start" disabled>Spustit síťovou hru</button>
         </section>
-        <ol id="net-results" hidden aria-label="Konečné pořadí"></ol>
         <div class="pad" aria-label="Dotykové ovládání jednoho hráče">
           <button data-dir="3" aria-label="Nahoru">↑</button>
           <button data-dir="2" aria-label="Vlevo">←</button>

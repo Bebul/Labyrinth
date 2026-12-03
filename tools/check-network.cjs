@@ -28,7 +28,7 @@ async function run() {
       page.setDefaultTimeout(10000);
       page.on('pageerror', err => errors.push(err.message));
       // Override signaling in the test document only. Every game message uses a real RTCDataChannel.
-      await page.route('**/src/network-room.js',async route => {
+      await page.route('**/src/network-room.js*',async route => {
         const response = await route.fetch();
         const testConfig = `
           Labyrinth.peerOptions = {host:'127.0.0.1', port:${port},path:'/signal',secure:false,config:{iceServers:[]}};
@@ -50,21 +50,34 @@ async function run() {
       await page.goto(address);
       return page;
     }
+    const names = ['Jana','Jiří Novák','Anna','Petr'];
+    async function join(page, name) {
+      await page.locator('#net-name').fill(name);
+      await page.locator('#net-join').click();
+    }
     for (const count of [2,3,4]) {
       const host = await open(url,false);
       await host.locator('#online').click();
+      await host.locator('#net-name').fill(names[0]);
+      await host.locator('#net-create').click();
       await host.locator('#net-qr').waitFor();
       assert.ok(await host.locator('#net-start').isDisabled());
       const invite = await host.locator('#net-url').inputValue();
       assert.match(invite, /#room=.+/);
       const pages = [host];
       for (let i=1;i<count;i++) {
-        const page = await open(invite, i===1);
+        const page = await open(i === 1 ? url : invite, i===1);
+        if (i === 1) {
+          await page.locator('#online').click();
+          await page.locator('#net-room').fill(count === 3 ? invite : (await host.locator('#net-code').textContent()).toLowerCase());
+        }
+        await join(page,names[i]);
         pages.push(page);
-        await host.waitForFunction(n => document.querySelector('#net-players').textContent.includes('Hráč '+n), i+1);
+        await host.waitForFunction(name => document.querySelector('#net-players').textContent.includes(name), names[i]);
       }
       async function rejectExtra() {
         const extra = await open(invite,false);
+        await join(extra,'Pátý hráč');
         await extra.waitForFunction(() => /plná|začala/.test(document.querySelector('#controls').textContent));
         await extra.close();
       }
@@ -156,12 +169,36 @@ async function run() {
         await mobile.waitForFunction(()=>!window.testRoom.game.players.get(2).lives);
         const seq = await mobile.evaluate(()=>window.testRoom.game.players.get(1).seq);
         await mobile.waitForFunction(n=>window.testRoom.game.players.get(1).seq > n, seq);
+        // Give the surviving player a clear lead and propagate it through their ordinary frame.
+        await mobile.evaluate(()=>{window.testRoom.game.players.get(1).score += 25;});
+        await host.waitForFunction(()=>window.testRoom.game.players.get(1).score >= 25);
         await mobile.locator('#pause').click();
         for (const page of pages.filter(p=>!p.isClosed())) {
-          await page.locator('#net-results li').first().waitFor();
-          assert.equal(await page.locator('#net-results li').count(),count);
-          assert.deepEqual(await page.locator('#net-results li').allTextContents(),await host.locator('#net-results li').allTextContents());
+          await page.locator('#net-results tbody tr').first().waitFor();
+          assert.equal(await page.locator('#net-results tbody tr').count(),count);
+          assert.deepEqual(await page.locator('#net-results tbody tr').allTextContents(),await host.locator('#net-results tbody tr').allTextContents());
         }
+        assert.equal(await host.locator('#net-winner').textContent(),'Vyhrává '+names[1]);
+        assert.equal(await host.locator('#net-results tbody tr').first().locator('td').nth(1).textContent(),names[1]);
+        // A new guest takes the freed seat. The completed scoreboard keeps the old name.
+        const replacement = await open(invite,false);
+        await join(replacement,'Zuzana');
+        pages.push(replacement);
+        await host.waitForFunction(()=>document.querySelector('#net-players').textContent.includes('Zuzana'));
+        assert.ok((await host.locator('#net-results tbody').textContent()).includes('Anna'));
+        const survivors = pages.filter(p=>!p.isClosed());
+        await host.getByRole('button',{name:'Spustit další partii'}).click();
+        for (const page of survivors) {
+          await page.locator('#net-board canvas').first().waitFor();
+          assert.equal(await page.locator('#net-board canvas').count(),count);
+          assert.deepEqual(await page.evaluate(()=>[...window.testRoom.game.players.values()].map(p=>[p.lives,p.score])),Array(count).fill([5,0]));
+        }
+        for (const page of survivors) await page.keyboard.press('Escape');
+        await host.locator('#net-results tbody tr').first().waitFor();
+        assert.equal(await host.locator('#net-results tbody tr').count(),count);
+        assert.equal(await host.locator('#net-results tbody tr.winner').count(),count);
+        assert.match(await host.locator('#net-winner').textContent(),/První místo sdílejí.*Zuzana/);
+        assert.equal(await host.locator('#net-url').inputValue(),invite);
       }
       for (const page of pages) if (!page.isClosed()) await page.close();
       console.log(count + ' players: real WebRTC, lobby, views and end of session passed.');

@@ -27,7 +27,8 @@
   }
   let sheets;
   class NetworkView {
-    constructor(container, game) {
+    constructor(container, game, names) {
+      this.names = names;
       this.container = container;
       this.game = game;
       sheets ??= [sheet(), ...inks.map(sheet)];
@@ -42,7 +43,7 @@
         card.style.setProperty('--player-colour', colours[id]);
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = size * 8;
-        canvas.setAttribute('aria-label', 'Bludiště hráče ' + (id+1));
+        canvas.setAttribute('aria-label', 'Bludiště hráče ' + names[id]);
         const label = document.createElement('figcaption');
         card.append(canvas, label);
         (mine ? container : others).append(card);
@@ -59,7 +60,7 @@
       for (const p of game.players.values()) if (p.lives) overlay.set(p.pos, [p.energy ? 16 : 17,p.id+1]);
       for (const [id, {card,label,ctx,size}] of this.cards) {
         const p = game.players.get(id);
-        const title = 'Hráč ' + (id+1) + (id === game.local ? ' · ty' : '') + ' · ' + p.score +
+        const title = this.names[id] + (id === game.local ? ' · ty' : '') + ' · ' + p.score +
           ' b. · ' + (p.lives ? '♥ ' + p.lives : 'vyřazen') + (p.energy ? ' · ⚡ ' + p.energy : '');
         if (label.textContent !== title) label.textContent = title;
         card.classList.toggle('out', !p.lives);
@@ -74,5 +75,6 @@
       }
     }
   }
+  Labyrinth.playerColours = colours;
   Labyrinth.NetworkView = NetworkView;
 })();
