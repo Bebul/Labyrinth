@@ -1,5 +1,22 @@
 (() => {
   const $ = id => document.getElementById(id);
+  const prefix = 'labyrint-';
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function newRoomId() {
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    return prefix + Array.from(bytes, b => alphabet[b % alphabet.length]).join('');
+  }
+  function parseRoom(value) {
+    let code = value.trim();
+    if (/^https?:\/\//i.test(code)) {
+      try { code = new URLSearchParams(new URL(code).hash.slice(1)).get('room') || ''; }
+      catch { return null; }
+    }
+    const short = code.replace(/^labyrint-/i, '').toUpperCase();
+    if (short.length === 8 && [...short].every(c => alphabet.includes(c))) return prefix + short;
+    // Earlier invitation links contained the full PeerJS UUID.
+    return /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(code) ? code.toLowerCase() : null;
+  }
   let transport;
   function loadTransport() {
     if (!transport) transport = new Promise((resolve, reject) => {
@@ -18,6 +35,9 @@
       this.direction = direction;
       this.beep = beep;
       this.generation = 0;
+      $('net-entry').onsubmit = e => { e.preventDefault(); this.enter(false); };
+      $('net-create').onclick = () => this.enter(true);
+      for (const id of ['net-name','net-room']) $(id).oninput = () => $(id).setCustomValidity('');
       $('net-start').onclick = () => this.room?.start();
       $('net-copy').onclick = async () => {
         try {
@@ -34,11 +54,34 @@
       });
       window.addEventListener('pagehide', () => this.room?.close());
     }
-    async open(invitation) {
+    entry(invitation = '') {
+      this.show('netEntry', 'Po síti · 2–4 hráči', 'Založ místnost nebo zadej kód od hostitele.');
+      const field = $('net-room');
+      field.value = invitation.replace(/^labyrint-/i, '');
+      field.setCustomValidity('');
+      $('net-name').setCustomValidity('');
+      try { $('net-name').value = localStorage.getItem('labyrint.networkName') || ''; } catch {}
+      $('net-name').focus();
+    }
+    enter(host) {
+      const field = $('net-name');
+      const name = field.value.trim();
+      field.setCustomValidity(name ? '' : 'Zadej své jméno.');
+      if (!field.reportValidity()) return;
+      const code = $('net-room');
+      const invitation = host ? null : parseRoom(code.value);
+      code.setCustomValidity(!host && !invitation ? 'Zadej osmiznakový kód místnosti nebo celý odkaz z pozvánky.' : '');
+      if (!code.reportValidity()) return;
+      try { localStorage.setItem('labyrint.networkName', name); } catch {}
+      this.open(invitation, name);
+    }
+    async open(invitation, name) {
       this.clear();
       const generation = this.generation;
       this.show('netLobby', 'Síťová místnost', 'Navazuji spojení…');
-      $('net-invite').hidden = true;
+      $('net-invite').hidden = $('net-room-label').hidden = true;
+      $('net-count').textContent = '';
+      $('net-start').textContent = 'Spustit síťovou hru';
       $('net-players').textContent = '';
       $('net-start').hidden = !!invitation;
       $('net-start').disabled = true;
@@ -47,7 +90,9 @@
       try {
         const {Peer, toCanvas} = await loadTransport();
         if (this.generation !== generation) return;
-        this.room = new Labyrinth.NetworkRoom(new Peer(Labyrinth.peerOptions || {}), invitation, {
+        const options = Labyrinth.peerOptions || {};
+        const peer = invitation ? new Peer(options) : new Peer(newRoomId(), options);
+        this.room = new Labyrinth.NetworkRoom(peer, invitation, name, {
           invite: id => {
             const url = new URL(location.href);
             url.hash = 'room=' + encodeURIComponent(id);
@@ -56,27 +101,46 @@
             $('net-share').hidden = !navigator.share;
             toCanvas($('net-qr'), url.href, {width:160, margin:4}).catch(() => { $('net-qr').hidden = true; });
           },
-          lobby: (ids, local) => {
-            $('net-players').textContent = ids.map(id => 'Hráč ' + (id+1) + (id === local ? ' (ty)' : '')).join(' · ');
+          lobby: (ids, local, names) => {
+            this.show('netLobby', 'Síťová místnost', invitation ? 'Čekáme na start od hostitele.' :
+              'Pošli spoluhráčům kód nebo pozvánku. Hru můžeš spustit ve dvou až čtyřech.');
+            $('net-code').textContent = (invitation || peer.id).replace(/^labyrint-/, '');
+            $('net-room-label').hidden = false;
+            $('net-count').textContent = ids.length + ' / 4';
+            const players = $('net-players');
+            players.replaceChildren();
+            for (const id of ids) {
+              const row = document.createElement('li');
+              const badge = document.createElement('b');
+              badge.textContent = id + 1;
+              badge.style.setProperty('--player-colour', Labyrinth.playerColours[id]);
+              const roles = [id === 0 && 'hostitel', id === local && 'ty'].filter(Boolean);
+              row.append(badge, names[id] + (roles.length ? ' (' + roles.join(', ') + ')' : ''));
+              players.append(row);
+            }
             $('net-start').disabled = ids.length < 2;
-            $('controls').textContent = invitation ? 'Připojeno. Čekáme na start od hostitele.' :
-              'Pošli pozvánku spoluhráčům. Hru můžeš spustit ve dvou až čtyřech.';
           },
           preparing: () => { $('net-start').disabled = true; $('controls').textContent = 'Připravujeme společný start…'; },
           start: game => {
             this.hasPlayed = false;
             this.show('netGame', 'Po síti · hráč ' + (game.local+1), 'Hraj šipkami nebo sólovými klávesami. Esc tě převede mezi diváky, po prvním povelu k pohybu také skrytí stránky.');
-            this.view = new Labyrinth.NetworkView($('net-board'), game);
+            this.view = new Labyrinth.NetworkView($('net-board'), game, this.room.names);
             this.next = this.room.startsAt;
           },
           finish: ranking => {
-            this.end('Konečné pořadí');
+            const displayName = p => ranking.some(other => other.id !== p.id && other.name === p.name)
+              ? p.name + ' (hráč ' + (p.id+1) + ')' : p.name;
+            const winners = ranking.filter(p => p.place === 1).map(displayName);
+            $('net-winner').textContent = (winners.length === 1 ? 'Vyhrává ' : 'První místo sdílejí ') + winners.join(' a ');
+            const body = $('net-results').querySelector('tbody');
+            body.replaceChildren();
             for (const p of ranking) {
-              const row = document.createElement('li');
-              row.value = p.place;
-              row.textContent = 'Hráč ' + (p.id+1) + ' · ' + p.score + ' b.';
-              $('net-results').append(row);
+              const row = body.insertRow();
+              row.classList.toggle('winner', p.place === 1);
+              for (const value of [p.place + '.', displayName(p), p.score]) row.insertCell().textContent = value;
             }
+            $('net-results').hidden = false;
+            $('net-start').textContent = 'Spustit další partii';
           },
           error: reason => this.end(reason)
         });
@@ -109,7 +173,7 @@
       this.room?.close();
       this.room = this.view = null;
       $('net-board').replaceChildren();
-      $('net-results').replaceChildren();
+      $('net-results').hidden = true;
       $('net-qr').hidden = false;
     }
     leave() {

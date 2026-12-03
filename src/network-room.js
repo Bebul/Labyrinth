@@ -1,11 +1,13 @@
 (() => {
-  const protocol = 'labyrint-1';
+  const protocol = 'labyrint-2';
   const clock = () => performance.now();
   const validIds = ids => Array.isArray(ids) && ids.length >= 2 && ids.length <= 4 &&
     ids[0] === 0 && ids.every((id,i) => Number.isInteger(id) && id >= 0 && id < 4 && (!i || ids[i-1] < id));
 
   class NetworkRoom {
-    constructor(peer, invitation, events) {
+    constructor(peer, invitation, name, events) {
+      this.name = name;
+      this.round = 0;
       this.peer = peer;
       this.host = !invitation;
       this.local = this.host ? 0 : null;
@@ -65,8 +67,9 @@
     roster() {
       const ids = [0, ...[...this.links.values()].filter(link => link.ready).map(link => link.id)].sort();
       this.ids = ids;
-      this.broadcast({type:'roster', ids});
-      this.events.lobby(ids, 0);
+      this.names = Object.fromEntries(ids.map(id => [id, id === 0 ? this.name : this.links.get(id).name]));
+      this.broadcast({type:'roster', ids, names:this.names});
+      this.events.lobby(ids, 0, this.names);
     }
     message(link, msg) {
       if (this.host) {
@@ -75,13 +78,18 @@
             this.send(link, {type:'reject', reason:'Hra již začala nebo se liší verze hry.'});
             return;
           }
+          if (typeof msg.name !== 'string' || !msg.name.trim() || msg.name.length > 24) {
+            this.send(link, {type:'reject', reason:'Zadej jméno do 24 znaků.'});
+            return;
+          }
+          link.name = msg.name.trim();
           link.ready = true;
           link.delay = Math.max(0, (clock() - link.welcomeAt) / 2);
           this.roster();
-        } else if (link.ready && msg.type === 'prepared' && this.phase === 'preparing') {
+        } else if (link.ready && msg.type === 'prepared' && this.phase === 'preparing' && msg.round === this.round) {
           link.prepared = true;
           this.launchWhenPrepared();
-        } else if (link.ready && msg.type === 'frame' && this.phase === 'game') {
+        } else if (link.ready && msg.type === 'frame' && this.phase === 'game' && msg.round === this.round) {
           this.hostFrame(link.id, msg.frame);
         }
         return;
@@ -92,15 +100,18 @@
           if (msg.protocol !== protocol) return this.fail('Verze síťové hry se liší. Obnovte stránku.');
           this.local = msg.id;
           link.ready = true;
-          this.send(link, {type:'ready', protocol});
+          this.send(link, {type:'ready', protocol, name:this.name});
           break;
         case 'roster':
-          if (this.phase === 'lobby') this.events.lobby(msg.ids, this.local);
+          if (this.phase === 'lobby') {
+            this.names = msg.names;
+            this.events.lobby(msg.ids, this.local, this.names);
+          }
           break;
         case 'prepare':
           if (this.phase !== 'lobby' || !validIds(msg.ids) || !msg.ids.includes(this.local)) return;
-          this.prepare(msg.ids);
-          this.send(link, {type:'prepared'});
+          this.prepare(msg.ids, msg.round);
+          this.send(link, {type:'prepared', round:this.round});
           break;
         case 'go':
           if (this.phase === 'preparing') this.begin(msg.wait);
@@ -118,16 +129,18 @@
           this.game?.retire(msg.id);
           break;
         case 'finish':
-          if (this.phase === 'game') this.finish();
+          if (this.phase === 'game') this.finish(msg.ranking);
           break;
       }
     }
     start() {
       if (!this.host || this.phase !== 'lobby' || !validIds(this.ids)) return;
-      this.prepare(this.ids);
-      this.broadcast({type:'prepare', ids:this.ids});
+      this.prepare(this.ids, this.round + 1);
+      this.broadcast({type:'prepare', ids:this.ids, round:this.round});
     }
-    prepare(ids) {
+    prepare(ids, round) {
+      this.round = round;
+      for (const link of this.links.values()) link.prepared = false;
       this.phase = 'preparing';
       this.ids = ids;
       this.game = new Labyrinth.NetworkGame(ids, this.local);
@@ -150,7 +163,7 @@
     }
     submit(frame) {
       if (this.host) this.hostFrame(this.local, frame);
-      else this.send(this.links.get(0), {type:'frame', frame});
+      else this.send(this.links.get(0), {type:'frame', round:this.round, frame});
     }
     step(input, time) {
       if (this.phase !== 'game' || time < this.startsAt) return;
@@ -179,17 +192,18 @@
     }
     checkFinish() {
       if ([...this.game.players.values()].every(p => !p.lives)) {
-        this.broadcast({type:'finish'});
-        this.finish();
+        const ranking = this.game.ranking().map(p => ({...p, name:this.names[p.id]}));
+        this.broadcast({type:'finish', ranking});
+        this.finish(ranking);
+        this.roster();
       }
     }
-    finish() {
-      this.phase = 'finished';
-      this.events.finish(this.game.ranking());
-      // Let the final reliable messages drain. Peers close on leaving results.
+    finish(ranking) {
+      this.phase = 'lobby';
+      this.events.finish(ranking);
     }
     checkLinks() {
-      if (this.closed || document.hidden || this.phase === 'finished') return;
+      if (this.closed || document.hidden) return;
       const now = clock();
       if ((!this.opened && now - this.openedAt > 120000) ||
           (this.phase === 'preparing' && now - this.preparedAt > 15000)) {
@@ -204,7 +218,6 @@
       if (this.closed || this.links.get(link.id) !== link) return;
       this.links.delete(link.id);
       link.channel.close();
-      if (this.phase === 'finished') return;
       if (!this.host) return this.fail('Spojení s hostitelem se přerušilo. Partie skončila.');
       if (this.phase === 'lobby') this.roster();
       else if (link.ready && this.game) {
