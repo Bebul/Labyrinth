@@ -30,7 +30,7 @@
         catch (err) { if (err.name !== 'AbortError') $('net-url').select(); }
       };
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden) this.retire();
+        if (document.hidden && this.hasPlayed) this.retire();
       });
       window.addEventListener('pagehide', () => this.room?.close());
     }
@@ -64,10 +64,10 @@
           },
           preparing: () => { $('net-start').disabled = true; $('controls').textContent = 'Připravujeme společný start…'; },
           start: game => {
-            this.show('netGame', 'Po síti · hráč ' + (game.local+1), 'Šipky nebo sólové klávesy. Esc a skrytí stránky tě převedou mezi diváky.');
+            this.hasPlayed = false;
+            this.show('netGame', 'Po síti · hráč ' + (game.local+1), 'Hraj šipkami nebo sólovými klávesami. Esc tě převede mezi diváky, po prvním povelu k pohybu také skrytí stránky.');
             this.view = new Labyrinth.NetworkView($('net-board'), game);
             this.next = this.room.startsAt;
-            if (document.hidden) this.retire();
           },
           finish: ranking => {
             this.end('Konečné pořadí');
@@ -86,7 +86,9 @@
     }
     tick(time) {
       if (this.room?.phase !== 'game' || time < this.next) return;
-      this.room.step(this.direction(), time);
+      const direction = this.direction();
+      if (direction) this.hasPlayed = true;
+      this.room.step(direction, time);
       this.next = (time - this.next > 250 ? time : this.next) + 94;
       if (this.room.game.hits) this.beep(this.room.game.hits);
       this.view.paint();
