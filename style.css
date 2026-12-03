@@ -41,3 +41,19 @@ footer span { color: #b4c3b4 }
 .pad button:nth-child(2) { grid-column: 1 }
 [hidden] { display: none !important }
 @media (max-width: 720px) { main { margin: .6rem auto } .layout { grid-template-columns: 1fr; gap: 1rem; margin: 1rem 0 } header, footer { gap: .65rem } }
+#net-lobby { display: grid; justify-items: start; gap: 1rem }
+#net-invite { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .75rem; width: 100% }
+#net-qr { grid-row: span 2; width: min(160px, 32vw); height: auto }
+#net-url { min-width: 0; width: 100% }
+#net-board { display: grid; grid-template-columns: minmax(0, 19fr) minmax(0, 13fr); gap: .65rem; align-items: start }
+#net-board[data-others="2"] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) }
+#net-board[data-others="3"] { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) }
+#net-board figure { margin: 0; min-width: 0 }
+#net-board canvas { width: 100%; height: auto; border: 2px solid var(--player-colour) }
+#net-board figcaption { color: var(--player-colour); font-size: .85rem; line-height: 1.25; padding: .2rem 0 }
+.net-others { display: grid; gap: .4rem }
+#net-board .out canvas { opacity: .6 }
+.playfield:has(#net-board:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) }
+.playfield:has(#net-board:not([hidden])) .pad { grid-row: 2; width: 60% }
+.playfield:has([data-others="2"]:not([hidden])) .pad { width: 66% }
+.playfield:has([data-others="3"]:not([hidden])) .pad { width: 75% }

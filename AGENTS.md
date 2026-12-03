@@ -154,3 +154,13 @@ Spusť `npm.cmd test` (Node 20 nebo novější, bez instalace balíčků). Při 
 [Generátor tras](tools/campaign_checks.py) ukládá čitelné mezistavy a kontrolní součet všech po sobě jdoucích pozorování každé trasy. [Výsledky](analysis/campaign-checks.json) · [Test herních pravidel](test/campaign.test.cjs)
 
 S Playwrightem a Chromiem spustí `node tools/check-browser.cjs` kontrolu současných vstupů dvojice, krátkého dotyku na mobilním plátně, pauzy, legendy, CRT, skutečných uzlů Web Audio a stažení kazety přes uživatelské rozhraní. `node tools/check-scenes.cjs` odehraje přirozenou trasu až do smrti a druhou až k zápisu rekordu. Každý ze čtyř obrazů odpočtu a všech osm barevných fází GAMEOVER porovnává po všech pixelech RGBA s původním Z80. Vlastní instalaci Chrome lze zadat v `CHROME_PATH`. [Referenční obrazy scén – SHA-256](analysis/scenes.json) · [Jejich obnova](tools/scene_checks.py)
+
+## Síťová hra pro 2–4 hráče
+
+Na společně dostupné webové adrese otevři **Po síti · 2–4 hráči**, pošli odkaz nebo QR kód a po připojení spoluhráčů zvol **Spustit síťovou hru**. Každý začíná s pěti životy a deseti pronásledovateli své barvy. Hlavní výřez má 19 × 19 polí, pravá okna ostatních hráčů 13 × 13. Při startu může být pozvánka na pozadí. Esc znamená odstoupení mezi diváky. Po prvním povelu k pohybu znamená odstoupení také skrytí stránky. Vyřazený hostitel může místnost dál obsluhovat s otevřenou stránkou. Zavření jeho hry ukončí spojení všem.
+
+Pohyb, zásahy, energii a skóre vlastní postavy vyhodnocuje každý prohlížeč místně. Hostitel rozesílá stavy hráčů, sebraná políčka a potvrzené cíle resetů. Při každých společných 6500 bodech rozesílá číslo nové obnovy mapy. Během zpoždění mohou oba hráči získat bod z téhož políčka. Každý prohlížeč vykresluje ostatní výřezy ze své kopie světa.
+
+Pro internetovou pozvánku zpřístupni stejnou statickou hru všem hráčům přes HTTPS. Součástí hry je klient PeerJS i generátor QR, místní režimy lze stále spustit otevřením souboru. Výchozí spojení používá službu PeerJS. Pro vlastní signalizační server nebo ICE/TURN lze mezi načtením herních skriptů a spuštěním aplikace nastavit objekt `Labyrinth.peerOptions` s volbami konstruktoru PeerJS.
+
+`npm.cmd test` ověřuje také nezávislé světy, souběžné zásahy, sběr a obnovu mapy. S dostupnými balíčky Playwright, peer a express spustí `node tools/check-network.cjs` vlastní signalizační server na loopbacku a otevře dvě až čtyři instance Chromium. Podporuje `CHROME_PATH`. Pro obnovu přibalených knihoven použij `node tools/bundle-network.cjs` s dostupnými peerjs 1.5.5, qrcode 1.5.4 a esbuild 0.25.12.

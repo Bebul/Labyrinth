@@ -44,13 +44,19 @@
     $('controls').textContent = help;
     const menu = scene === 'menu';
     const setup = scene === 'setup';
-    for (const id of ['solo','duo','menuOptions']) $(id).hidden = !menu;
+    for (const id of ['solo','duo','online','menuOptions']) $(id).hidden = !menu;
     for (const id of ['presetLabel','playDuo']) $(id).hidden = !setup;
-    $('pause').hidden = !['game','pause'].includes(scene);
-    $('pause').textContent = scene === 'pause' ? 'Pokračovat' : 'Pauza';
+    const online = scene.startsWith('net');
+    document.querySelector('.monitor').hidden = online;
+    $('net-lobby').hidden = scene !== 'netLobby';
+    $('net-board').hidden = scene !== 'netGame';
+    $('net-results').hidden = scene !== 'netEnd';
+    $('pause').hidden = !['game','pause','netGame'].includes(scene);
+    $('pause').textContent = scene === 'pause' ? 'Pokračovat' : scene === 'netGame' ? 'Přejít mezi diváky' : 'Pauza';
+    $('menu').textContent = scene === 'netGame' && network.room?.host ? 'Ukončit místnost' : 'Do menu';
     $('menu').hidden = menu || scene === 'record';
     $('record').hidden = scene !== 'record';
-    document.querySelector('.pad').hidden = scene !== 'game' || game.duo;
+    document.querySelector('.pad').hidden = scene !== 'netGame' && (scene !== 'game' || game.duo);
     held.clear();
     heldPointers.clear();
     tappedDirection = 0;
@@ -128,13 +134,14 @@
     return 0;
   }
   function direction() {
-    const side = game.active, preset = Number($('preset').value);
-    if (game.duo && preset === 1 && side === 1) return joystick();
-    if (!game.duo && gamepad) {
+    const duo = scene !== 'netGame' && game.duo;
+    const side = duo ? game.active : 0, preset = Number($('preset').value);
+    if (duo && preset === 1 && side === 1) return joystick();
+    if (!duo && gamepad) {
       const joy = joystick();
       if (joy) return joy;
     }
-    if (!game.duo) {
+    if (!duo) {
       const touch = tappedDirection || Array.from(heldPointers.values()).at(-1);
       tappedDirection = 0;
       if (touch) return touch;
@@ -143,11 +150,12 @@
       }
       if (gamepad) return 0;
     }
-    const binds = game.duo && preset !== 1 ? layouts[preset][side] : keys;
+    const binds = duo && preset !== 1 ? layouts[preset][side] : keys;
     for (let i = 0; i < 4; i++) if (held.has(binds[i])) return directions[i];
     return 0;
   }
   function pause() {
+    if (scene === 'netGame') return network.retire();
     if (scene === 'pause') {
       show(resumeScene, game.duo ? 'Dva hráči' : 'Jeden hráč', help());
       next = performance.now() + 80;
@@ -186,6 +194,7 @@
   }
   function tick(time) {
     if (document.hidden) { requestAnimationFrame(tick); return; }
+    if (scene === 'netGame') network.tick(time);
     let dirty = false;
     if (scene === 'menu' && time >= nextNote) {
       const i = note * 4;
@@ -237,11 +246,12 @@
       }
     }
     const flash = Boolean(Math.floor(time / 320) % 2);
-    if (view && (dirty || previousFlash !== flash)) view.paint(ctx, flash);
+    if (!scene.startsWith('net') && view && (dirty || previousFlash !== flash)) view.paint(ctx, flash);
     previousFlash = flash;
     requestAnimationFrame(tick);
   }
   const goBack = () => {
+    if (scene.startsWith('net')) return network.leave();
     if (scene === 'ended' || scene === 'over') finish();
     else menu(scene === 'game' || scene === 'pause' ? game.players[game.active].score : 0);
   };
@@ -269,6 +279,8 @@
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     $('controls').textContent = 'Kazeta LABYRINT.tap obsahuje sedm původních bloků, aktuální rekordy a nastavení kláves.';
   }
+  const network = new Labyrinth.NetworkUI(show, menu, direction, hits => beeper.tone(1642, 21, hits));
+  $('online').onclick = () => { beeper.unlock(); network.open(null); };
   $('solo').onclick = () => start(false);
   $('duo').onclick = selection;
   $('playDuo').onclick = () => start(true);
@@ -286,6 +298,7 @@
   };
   for (const button of document.querySelectorAll('[data-dir]')) {
     button.onpointerdown = e => {
+      if (scene === 'netGame') beeper.unlock();
       tappedDirection = Number(button.dataset.dir);
       heldPointers.set(e.pointerId, tappedDirection);
       button.setPointerCapture(e.pointerId);
@@ -304,7 +317,13 @@
     held.add(e.code);
     if (e.repeat) return;
     beeper.unlock();
-    if (scene === 'menu') {
+    if (scene === 'netGame') {
+      const arrows = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
+      const idx = arrows.includes(e.code) ? arrows.indexOf(e.code) : keys.slice(0,4).indexOf(e.code);
+      if (idx >= 0) tappedDirection = directions[idx];
+      if (e.code === 'Escape') network.retire();
+      else if (e.code === keys[4]) goBack();
+    } else if (scene === 'menu') {
       if (e.code === 'Digit1') start(false);
       if (e.code === 'Digit2') selection();
       if (e.code === 'KeyJ') selectJoystick();
@@ -332,5 +351,7 @@
   });
   drawLegend();
   menu();
+  const invitation = new URLSearchParams(location.hash.slice(1)).get('room');
+  if (invitation) network.open(invitation);
   requestAnimationFrame(tick);
 })();

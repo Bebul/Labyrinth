@@ -11,6 +11,10 @@
   <script defer src="src/tape-data.js"></script>
   <script defer src="src/tape.js"></script>
   <script defer src="src/audio.js"></script>
+  <script defer src="src/network-game.js"></script>
+  <script defer src="src/network-room.js"></script>
+  <script defer src="src/network-view.js"></script>
+  <script defer src="src/network-ui.js?v=2"></script>
   <script defer src="src/app.js"></script>
 </head>
 <body>
@@ -23,6 +27,17 @@
             <canvas id="screen" width="256" height="192" tabindex="-1" aria-label="Původní obraz Labyrintu">Hra vyžaduje Canvas 2D.</canvas>
           </div>
         </div>
+        <div id="net-board" hidden></div>
+        <section id="net-lobby" hidden aria-label="Připojení hráči">
+          <p id="net-players" aria-live="polite"></p>
+          <div id="net-invite" hidden>
+            <canvas id="net-qr" width="160" height="160" aria-label="QR kód pozvánky"></canvas>
+            <label>Odkaz pro spoluhráče<input id="net-url" readonly></label>
+            <div class="actions"><button id="net-copy">Kopírovat odkaz</button><button id="net-share" hidden>Sdílet pozvánku</button></div>
+          </div>
+          <button id="net-start" disabled>Spustit síťovou hru</button>
+        </section>
+        <ol id="net-results" hidden aria-label="Konečné pořadí"></ol>
         <div class="pad" aria-label="Dotykové ovládání jednoho hráče">
           <button data-dir="3" aria-label="Nahoru">↑</button>
           <button data-dir="2" aria-label="Vlevo">←</button>
@@ -33,7 +48,7 @@
       <aside>
         <h2 id="status" aria-live="polite">Hlavní menu</h2>
         <div class="actions">
-          <button id="solo">Jeden hráč</button><button id="duo">Dva hráči</button>
+          <button id="solo">Jeden hráč</button><button id="duo">Dva na jedné obrazovce</button><button id="online">Po síti · 2–4 hráči</button>
           <details id="menuOptions">
             <summary>Další volby menu</summary>
             <div class="actions">
