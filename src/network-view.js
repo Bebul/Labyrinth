@@ -14,7 +14,7 @@
       for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
         const on = (atlas[offset+row] & (128 >> col)) !== 0;
         let colour = on ? attr & 7 : (attr >> 3) & 7;
-        if (ink !== undefined && id >= 13 && id !== 15 && id <= 17) {
+        if (ink !== undefined && (id === 16 || id === 17)) {
           colour = on ? ink : 1;
         }
         const level = ink !== undefined || attr & 64 ? 255 : 205;
@@ -54,22 +54,24 @@
     }
     paint() {
       const game = this.game;
-      const overlay = new Map();
-      for (const actor of game.actors.values()) if (game.players.get(actor.owner).lives)
-        overlay.set(actor.pos, [actor.mark, actor.owner+1]);
-      for (const p of game.players.values()) if (p.lives) overlay.set(p.pos, [p.energy ? 16 : 17,p.id+1]);
+      const playersByPosition = new Map();
+      for (const p of game.players.values()) if (p.lives) playersByPosition.set(p.pos, p);
       for (const [id, {card,label,ctx,size}] of this.cards) {
         const p = game.players.get(id);
         const title = this.names[id] + (id === game.local ? ' · ty' : '') + ' · ' + p.score +
           ' b. · ' + (p.lives ? '♥ ' + p.lives : 'vyřazen') + (p.energy ? ' · ⚡ ' + p.energy : '');
         if (label.textContent !== title) label.textContent = title;
         card.classList.toggle('out', !p.lives);
+        const enemies = new Map();
+        if (p.lives) game.enemyPositions(id).forEach((pos, index) => {
+          enemies.set(pos, game.actors[index].mark);
+        });
         const top = p.pos - Math.floor(size/2) * 126;
         for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
           const pos = top + y*125 + x;
-          const sprite = overlay.get(pos);
-          const tile = pos === p.pos && p.lives ? (p.energy ? 16 : 17) : sprite?.[0] ?? game.get(pos);
-          const palette = pos === p.pos && p.lives ? id+1 : sprite?.[1] ?? 0;
+          const player = pos === p.pos && p.lives ? p : playersByPosition.get(pos);
+          const tile = player ? (player.energy ? 16 : 17) : enemies.get(pos) ?? game.get(pos);
+          const palette = player ? player.id+1 : 0;
           ctx.drawImage(sheets[palette], tile%16*8, (tile>>4)*8, 8,8, x*8,y*8,8,8);
         }
       }

@@ -1,5 +1,5 @@
 (() => {
-  const protocol = 'labyrint-3';
+  const protocol = 'labyrint-4';
   const clock = () => performance.now();
   const validIds = ids => Array.isArray(ids) && ids.length >= 2 && ids.length <= 4 &&
     ids[0] === 0 && ids.every((id,i) => Number.isInteger(id) && id >= 0 && id < 4 && (!i || ids[i-1] < id));
@@ -117,10 +117,7 @@
           if (this.phase === 'preparing') this.begin(msg.wait);
           break;
         case 'frame':
-          if (this.phase === 'game') this.game.receive(msg.id, msg.frame);
-          break;
-        case 'reset':
-          if (this.phase === 'game') this.game.confirmReset(msg.reset);
+          if (this.phase === 'game' && msg.round === this.round) this.game.receive(msg.id, msg.frame);
           break;
         case 'refill':
           if (this.phase === 'game') this.game.refill(msg.epoch);
@@ -167,9 +164,8 @@
     }
     step(input, time) {
       if (this.phase !== 'game' || time < this.startsAt) return;
-      const alive = this.game.players.get(this.local).lives > 0;
       const frame = this.game.tick(input);
-      if (alive) this.submit(frame);
+      if (frame) this.submit(frame);
     }
     retire() {
       if (this.phase !== 'game' || !this.game.players.get(this.local).lives) return;
@@ -178,15 +174,13 @@
     }
     hostFrame(id, frame) {
       if (id !== this.local && !this.game.receive(id, frame)) return;
-      this.broadcast({type:'frame', id, frame:{state:frame.state, pickup:frame.pickup, epoch:frame.epoch}}, id);
-      for (const reset of Array.isArray(frame.resets) ? frame.resets : []) {
-        if (this.game.confirmReset(reset)) this.broadcast({type:'reset', reset});
-      }
+      const {state, pickup, epoch, enemies} = frame;
+      this.broadcast({type:'frame', id, round:this.round, frame:{state, pickup, epoch, enemies}}, id);
       const total = [...this.game.players.values()].reduce((sum,p) => sum + p.score, 0);
       if (total >= (this.game.epoch + 1) * 6500) {
-        const epoch = this.game.epoch + 1;
-        this.game.refill(epoch);
-        this.broadcast({type:'refill', epoch});
+        const nextEpoch = this.game.epoch + 1;
+        this.game.refill(nextEpoch);
+        this.broadcast({type:'refill', epoch:nextEpoch});
       }
       this.checkFinish();
     }

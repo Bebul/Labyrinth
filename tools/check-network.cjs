@@ -152,7 +152,7 @@ async function run() {
         else await host.evaluate(()=>{
           const game = window.testRoom.game;
           game.players.get(0).lives = 1;
-          game.actors.get(0).pos = game.players.get(0).pos;
+          game.actors[0].pos = game.players.get(0).pos;
         });
         await mobile.waitForFunction(()=>!window.testRoom.game.players.get(0).lives);
         if (count === 4) {

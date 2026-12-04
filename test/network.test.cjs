@@ -9,16 +9,21 @@ const cell = (x,y) => 0x9cbe + 125*y + x;
 const ids = [0,1];
 const copies = () => ids.map(id => new NetworkGame(ids,id));
 
-test('each colour gets ten distinct original spawns and five actors of each type', () => {
+test('each client gets the same twenty solo enemies in their original order', () => {
+  const solo = new Labyrinth.Game();
+  const expected = solo.players[0].groups.map(({start, mark}) => ({start, pos:start, mark}));
+  assert.equal(expected.length,20);
+  assert.equal(expected.filter(a => a.mark === 13).length,10);
+  assert.equal(expected.filter(a => a.mark === 14).length,10);
   for (const roster of [[0,1],[0,2,3],[0,1,2,3]]) {
-    const g = new NetworkGame(roster,0);
-    const actors = [...g.actors.values()];
-    assert.equal(new Set(actors.map(a=>a.start)).size, roster.length*10);
-    for (const p of g.players.values()) {
-      assert.equal(p.lives,5);
-      assert.equal(g.get(p.pos),0);
-      assert.equal(actors.filter(a=>a.owner === p.id && a.mark===13).length,5);
-      assert.equal(actors.filter(a=>a.owner === p.id && a.mark===14).length,5);
+    for (const local of roster) {
+      const game = new NetworkGame(roster,local);
+      assert.deepEqual(game.actors,expected);
+      for (const p of game.players.values()) {
+        assert.equal(p.lives,5);
+        assert.equal(game.get(p.pos),0);
+        assert.deepEqual(game.enemyPositions(p.id),expected.map(a => a.start));
+      }
     }
   }
 });
@@ -27,17 +32,13 @@ test('the opening chase gives the third and fourth players time to enter the maz
   for (const roster of [[0,1,2], [0,1,2,3]]) {
     for (const direction of [0,1,2]) {
       const peers = roster.map(id => new NetworkGame(roster, id));
-      for (let step = 0; step < 160; step++) {
+      const steps = roster.length === 4 && !direction ? 10000 : 160;
+      for (let step = 0; step < steps; step++) {
         const frames = peers.map((peer, id) => peer.tick(id < 2 ? 0 : direction));
         for (const [id, frame] of frames.entries()) {
           assert.equal(frame.state.lives, 5, 'opening hit on player ' + (id+1) + ' at step ' + (step+1));
           if (!step && id >= 2) assert.equal(frame.state.direction, direction);
-          for (const peer of peers) if (peer.local !== id) peer.receive(id, frame);
-          for (const reset of frame.resets) {
-            if (peers[0].confirmReset(reset)) {
-              for (const guest of peers.slice(1)) guest.confirmReset(reset);
-            }
-          }
+          for (const peer of peers) if (peer.local !== id) assert.ok(peer.receive(id, frame));
         }
       }
     }
@@ -67,7 +68,7 @@ test('remote heart pickup under an actor stays empty when it leaves; old epochs 
   const pos = 0xb7b1;
   const dir = [1,-1,125,-125].find(step => a.walkable(pos-step));
   a.players.get(0).pos = pos-dir;
-  const actor = b.actors.get(0);
+  const actor = b.actors[0];
   actor.pos = pos;
   const frame = a.tick(({1:1,'-1':2,125:4,'-125':3})[dir]);
   assert.equal(frame.state.energy,70);
@@ -84,27 +85,55 @@ test('remote heart pickup under an actor stays empty when it leaves; old epochs 
   assert.equal(b.receive(0,frame),false);
 });
 
-test('both local hits count and simultaneous reset proposals get one canonical target', () => {
-  const games = copies();
-  const frames = games.map((g,id) => {
-    const actor = g.actors.get(0);
-    for (const key of g.actors.keys()) if (key !== 0) g.actors.delete(key);
-    for (const p of g.players.values()) p.pos = cell(50,58);
-    actor.pos = cell(49,58);
-    const frame = g.tick(0);
-    assert.equal(frame.state.lives,4);
-    assert.equal(frame.resets.length,1);
-    return frame;
-  });
-  const [host,guest] = games;
-  frames[1].resets[0].pos = guest.actors.get(0).start;
-  assert.ok(host.receive(1,frames[1]));
-  assert.ok(guest.receive(0,frames[0]));
-  assert.ok(host.confirmReset(frames[0].resets[0]));
-  assert.ok(guest.confirmReset(frames[0].resets[0]));
-  assert.equal(host.confirmReset(frames[1].resets[0]),false);
-  assert.equal(host.actors.get(0).pos,guest.actors.get(0).pos);
-  assert.deepEqual([...host.players.values()],[...guest.players.values()]);
+test('players can cross enemy positions from another view without a hit or reset', () => {
+  const [host,guest] = copies();
+  const control = new NetworkGame(ids,0);
+  const crossing = cell(56,58);
+  host.actors[0].pos = control.actors[0].pos = crossing;
+  const guestFrame = guest.tick(1);
+  assert.equal(guestFrame.state.pos,crossing);
+  assert.equal(guestFrame.state.lives,5);
+  // A guest enemy also overlaps the host. Receiving it changes only the preview.
+  guestFrame.enemies[0] = host.players.get(0).pos;
+  const before = host.enemyPositions(0);
+  assert.ok(host.receive(1,guestFrame));
+  assert.deepEqual(host.enemyPositions(1),guestFrame.enemies);
+  assert.deepEqual(host.enemyPositions(0),before);
+  assert.equal(host.players.get(1).lives,5);
+  assert.deepEqual(host.tick(0),control.tick(0));
+  assert.equal(host.players.get(1).lives,5);
+});
+
+test('own contact resets the enemy locally and costs a life or awards a powered point', () => {
+  for (const energy of [0,70]) {
+    const [host,guest] = copies();
+    host.actors[0].pos = host.players.get(0).pos;
+    host.players.get(0).energy = energy;
+    const frame = host.tick(0);
+    assert.equal(host.hits,1);
+    assert.equal(frame.state.lives,energy ? 5 : 4);
+    assert.equal(frame.state.score,energy ? 1 : 0);
+    assert.equal(frame.enemies[0],0xbcb0);
+    assert.ok(guest.receive(0,frame));
+    assert.deepEqual(guest.enemyPositions(0),frame.enemies);
+    assert.equal(guest.actors[0].pos,guest.actors[0].start);
+  }
+});
+
+test('invalid, stale and previous-round enemy snapshots leave the preview alone', () => {
+  const [host,guest] = copies();
+  const room = Object.assign(Object.create(NetworkRoom.prototype),{game:guest,round:2,phase:'game',local:1});
+  const old = host.tick(0);
+  const current = host.tick(0);
+  const before = guest.enemyPositions(0).slice();
+  room.message(null,{type:'frame',id:0,round:1,frame:current});
+  assert.deepEqual(guest.enemyPositions(0),before);
+  assert.equal(guest.receive(0,{...current,enemies:[0xbcb0]}),false);
+  assert.equal(guest.receive(0,{...current,enemies:[-1,...current.enemies.slice(1)]}),false);
+  assert.deepEqual(guest.enemyPositions(0),before);
+  room.message(null,{type:'frame',id:0,round:2,frame:current});
+  assert.equal(guest.receive(0,old),false);
+  assert.deepEqual(guest.enemyPositions(0),current.enemies);
 });
 
 test('host announces the threshold once, including a guest frame in flight; dead players stay out', () => {

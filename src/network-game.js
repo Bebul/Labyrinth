@@ -10,24 +10,18 @@
     constructor(ids, local) {
       this.local = local;
       this.epoch = 0;
-      const original = new Labyrinth.Game(true);
+      const original = new Labyrinth.Game();
       this.beforeMap = original.beforeMap;
       this.ground = original.map;
       this.initial = this.ground.slice();
       for (const pos of starts) this.initial[pos - base] = point;
       this.sequence = 0;
       this.players = new Map();
-      this.actors = new Map();
+      this.actors = original.players[0].groups.map(({start, mark}) => ({start, pos: start, mark}));
+      this.enemyStarts = this.actors.map(actor => actor.start);
+      this.remoteEnemies = new Map();
       for (const id of ids) {
         this.players.set(id, {id, pos: starts[id], direction: 0, lives: 5, score: 0, energy: 0, seq: 0});
-        const source = original.players[id % 2].groups;
-        const offset = id < 2 ? 0 : 5;
-        for (let i = 0; i < 10; i++) {
-          const proto = source[offset + (i % 5) + (i < 5 ? 0 : 10)];
-          const actor = {id: 10 * id + i, owner: id, pos: proto.start, start: proto.start,
-            mark: proto.mark, version: 0, proposed: 0};
-          this.actors.set(actor.id, actor);
-        }
       }
       this.ground.set(this.initial);
       for (const player of this.players.values()) this.ground[player.pos - base] = 0;
@@ -67,57 +61,38 @@
         break;
       }
     }
-    // A reset is predicted immediately. The host chooses one destination for
-    // each (actor, version), even when two victims both report the same contact.
-    reset(actor, publish, frame) {
+    reset(actor) {
       actor.pos = this.relocated ? actor.start : middle;
       this.relocated = true;
-      if (publish) {
-        actor.proposed = Math.max(actor.proposed, actor.version) + 1;
-        frame.resets.push({id: actor.id, version: actor.proposed, pos: actor.pos});
-      }
     }
-    acceptsReset(reset) {
-      const actor = this.actors.get(reset?.id);
-      return !!actor && reset.version === actor.version + 1 &&
-        (reset.pos === middle || reset.pos === actor.start);
-    }
-    confirmReset(reset) {
-      if (!this.acceptsReset(reset)) return false;
-      const actor = this.actors.get(reset.id);
-      actor.version = reset.version;
-      actor.pos = reset.pos;
-      return true;
-    }
-    occupied(pos, moving) {
-      for (const other of this.actors.values()) {
-        if (other !== moving && other.pos === pos && this.players.get(other.owner).lives) return true;
-      }
-      return false;
+    enemyPositions(id) {
+      if (id === this.local) return this.actors.map(actor => actor.pos);
+      return this.remoteEnemies.get(id) ?? this.enemyStarts;
     }
     tick(input) {
       const self = this.players.get(this.local);
-      const frame = {epoch: this.epoch, resets: []};
       this.hits = 0;
+      if (!self.lives) return;
+      const frame = {epoch: this.epoch};
       this.relocated = false;
-      for (const actor of this.actors.values()) {
-        const target = this.players.get(actor.owner);
-        if (!target.lives) continue;
-        const a = actor.pos - origin, p = target.pos - origin;
+      const p = self.pos - origin;
+      for (const actor of this.actors) {
+        const a = actor.pos - origin;
         const dx = Math.sign(p % stride - a % stride);
         const dy = stride * Math.sign(Math.floor(p / stride) - Math.floor(a / stride));
         for (const step of actor.mark === 14 ? [dy, dx] : [dx, dy]) {
           if (!step || !this.walkable(actor.pos + step)) continue;
           const destination = actor.pos + step;
-          if (this.occupied(destination, actor)) this.reset(actor, actor.owner === this.local, frame);
+          if (this.actors.some(other => other !== actor && other.pos === destination)) this.reset(actor);
           else actor.pos = destination;
           break;
         }
-        if (self.lives && actor.pos === self.pos) {
+        if (actor.pos === self.pos) {
           this.hits++;
           if (self.energy) self.score++;
           else self.lives--;
-          this.reset(actor, true, frame);
+          this.reset(actor);
+          if (!self.lives) break;
         }
       }
       if (self.lives) {
@@ -126,17 +101,21 @@
       }
       return this.snapshot(frame);
     }
-    snapshot(frame = {epoch: this.epoch, resets: []}) {
+    snapshot(frame = {epoch: this.epoch}) {
       const self = this.players.get(this.local);
       self.seq = ++this.sequence;
-      return {...frame, state: {...self}};
+      return {...frame, state: {...self}, enemies: this.enemyPositions(this.local)};
     }
     receive(id, frame) {
       const previous = this.players.get(id), s = frame?.state;
-      if (!previous || !s || s.id !== id || !integer(s.seq, previous.seq + 1, Number.MAX_SAFE_INTEGER) ||
+      if (id === this.local || !previous || !s || s.id !== id || !integer(s.seq, previous.seq + 1, Number.MAX_SAFE_INTEGER) ||
           !this.walkable(s.pos) || !integer(s.direction, 0, 4) || !integer(s.energy, 0, 70) ||
           !integer(s.score, previous.score, Number.MAX_SAFE_INTEGER) ||
           !integer(s.lives, 0, Number.MAX_SAFE_INTEGER) || (!previous.lives && s.lives)) return false;
+      const {enemies} = frame;
+      if (!Array.isArray(enemies) || enemies.length !== this.actors.length) return false;
+      for (const pos of enemies) if (!this.walkable(pos)) return false;
+      this.remoteEnemies.set(id, enemies.slice());
       if (frame.pickup === s.pos) this.collect(s.pos, frame.epoch);
       Object.assign(previous, {pos:s.pos, direction:s.direction, score:s.score, lives:s.lives, energy:s.energy, seq:s.seq});
       return true;
