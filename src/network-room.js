@@ -1,5 +1,5 @@
 (() => {
-  const protocol = 'labyrint-4';
+  const protocol = 'labyrint-7';
   const clock = () => performance.now();
   const validIds = ids => Array.isArray(ids) && ids.length >= 2 && ids.length <= 4 &&
     ids[0] === 0 && ids.every((id,i) => Number.isInteger(id) && id >= 0 && id < 4 && (!i || ids[i-1] < id));
@@ -119,6 +119,9 @@
         case 'frame':
           if (this.phase === 'game' && msg.round === this.round) this.game.receive(msg.id, msg.frame);
           break;
+        case 'duels':
+          if (this.phase === 'game' && msg.round === this.round) this.game.applyDuels(msg.duels);
+          break;
         case 'refill':
           if (this.phase === 'game') this.game.refill(msg.epoch);
           break;
@@ -168,7 +171,7 @@
       if (frame) this.submit(frame);
     }
     retire() {
-      if (this.phase !== 'game' || !this.game.players.get(this.local).lives) return;
+      if (this.phase !== 'game' || !this.game.remainingLives(this.game.players.get(this.local))) return;
       this.game.retire(this.local);
       this.submit(this.game.snapshot());
     }
@@ -176,7 +179,12 @@
       if (id !== this.local && !this.game.receive(id, frame)) return;
       const {state, pickup, epoch, enemies} = frame;
       this.broadcast({type:'frame', id, round:this.round, frame:{state, pickup, epoch, enemies}}, id);
-      const total = [...this.game.players.values()].reduce((sum,p) => sum + p.score, 0);
+      const duels = this.game.resolveDuels();
+      if (duels.length) {
+        this.game.applyDuels(duels);
+        this.broadcast({type:'duels', round:this.round, duels});
+      }
+      const total = [...this.game.players.values()].reduce((sum,p) => sum + this.game.totalScore(p), 0);
       if (total >= (this.game.epoch + 1) * 6500) {
         const nextEpoch = this.game.epoch + 1;
         this.game.refill(nextEpoch);
@@ -185,12 +193,13 @@
       this.checkFinish();
     }
     checkFinish() {
-      if ([...this.game.players.values()].every(p => !p.lives)) {
-        const ranking = this.game.ranking().map(p => ({...p, name:this.names[p.id]}));
-        this.broadcast({type:'finish', ranking});
-        this.finish(ranking);
-        this.roster();
-      }
+      const alive = [...this.game.players.values()].filter(p => this.game.remainingLives(p) > 0);
+      if (alive.length > 1) return;
+      const ranking = this.game.ranking().map(p => ({...p, name:this.names[p.id]}));
+      if (alive.length && (ranking[0].id !== alive[0].id || ranking[1]?.place === 1)) return;
+      this.broadcast({type:'finish', ranking});
+      this.finish(ranking);
+      this.roster();
     }
     finish(ranking) {
       this.phase = 'lobby';

@@ -1,5 +1,5 @@
 (() => {
-  const otherColours = ['#ff6868', '#61ed77', '#6fa6ff'];
+  const otherColours = ['#61ed77', '#97b6ff', '#75f4ff'];
   const ownInk = '#000000';
   function playerColours(ids, local) {
     let other = 0;
@@ -75,28 +75,30 @@
     paint() {
       const game = this.game;
       const playersByPosition = new Map();
-      for (const p of game.players.values()) if (p.lives) playersByPosition.set(p.pos, p);
+      for (const p of game.players.values()) if (game.remainingLives(p)) playersByPosition.set(p.pos, p);
       const mainSize = this.cards.get(game.local).size;
       const mainTop = viewStart(game.players.get(game.local).pos, mainSize);
       for (const [id, {card,label,ctx,size}] of this.cards) {
         const p = game.players.get(id);
-        const title = this.names[id] + (id === game.local ? ' · ty' : '') + ' · ' + p.score +
-          ' b. · ' + (p.lives ? '♥ ' + p.lives : 'vyřazen') + (p.energy ? ' · ⚡ ' + p.energy : '');
+        const lives = game.remainingLives(p);
+        const title = this.names[id] + (id === game.local ? ' · ty' : '') + ' · ' + game.totalScore(p) +
+          ' b. · ' + (lives ? '♥ ' + lives : 'vyřazen') + (lives && p.energy ? ' · ⚡ ' + p.energy : '');
         if (label.textContent !== title) label.textContent = title;
-        card.classList.toggle('out', !p.lives);
+        card.classList.toggle('out', !lives);
         const offset = p.pos - mainTop;
-        card.classList.toggle('in-view', id !== game.local && p.lives > 0 &&
+        card.classList.toggle('in-view', id !== game.local && lives > 0 &&
           offset >= 0 && offset < mainSize * stride && offset % stride < mainSize);
         const enemies = new Map();
-        if (p.lives) game.enemyPositions(id).forEach((pos, index) => {
+        if (lives) game.enemyPositions(id).forEach((pos, index) => {
           enemies.set(pos, game.actors[index].mark);
         });
         const top = viewStart(p.pos, size);
         for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
           const pos = top + y * stride + x;
-          const tile = enemies.get(pos) ?? game.get(pos);
+          const player = pos === p.pos && lives ? p : playersByPosition.get(pos);
+          const enemy = player ? undefined : enemies.get(pos);
+          const tile = enemy ?? game.get(pos);
           ctx.drawImage(terrain, tile % 16 * 8, (tile >> 4) * 8, 8, 8, x * 8, y * 8, 8, 8);
-          const player = pos === p.pos && p.lives ? p : playersByPosition.get(pos);
           if (player) {
             ctx.drawImage(this.playerSprites.get(player.id), player.energy ? 0 : 8, 0,
               8, 8, x * 8, y * 8, 8, 8);

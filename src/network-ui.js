@@ -124,7 +124,7 @@
           preparing: () => { $('net-start').disabled = true; $('controls').textContent = 'Připravujeme společný start…'; },
           start: game => {
             this.hasPlayed = false;
-            this.show('netGame', 'Po síti · hráč ' + (game.local+1), 'Hraj šipkami nebo sólovými klávesami. Esc tě převede mezi diváky, po prvním povelu k pohybu také skrytí stránky.');
+            this.show('netGame', 'Po síti · hráč ' + (game.local+1), 'Hraj šipkami nebo sólovými klávesami. Se srdcem získáš 20 bodů za zabijáka a 100 za zásah nenabitého soupeře. Esc tě převede mezi diváky, po prvním povelu k pohybu také skrytí stránky.');
             this.view = new Labyrinth.NetworkView($('net-board'), game, this.room.names);
             this.next = this.room.startsAt;
           },
@@ -157,7 +157,8 @@
       this.next = (time - this.next > 250 ? time : this.next) + 94;
       if (this.room.game.hits) this.beep(this.room.game.hits);
       this.view.paint();
-      if (this.room.phase === 'game' && !this.room.game.players.get(this.room.local).lives) {
+      const {game, local} = this.room;
+      if (this.room.phase === 'game' && !game.remainingLives(game.players.get(local))) {
         $('controls').textContent = 'Jsi mezi diváky. Ostatní hráči pokračují.';
         $('pause').hidden = document.querySelector('.pad').hidden = true;
       }

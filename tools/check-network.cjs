@@ -14,13 +14,14 @@ if (process.argv[2] === 'signal') {
 } else run().catch(err => {console.error(err); process.exitCode = 1;});
 
 async function checkAppearance(page) {
-  const {local, sprites, borders} = await page.evaluate(() => {
+  const {local, sprites, borders, ownSpriteOnTop} = await page.evaluate(() => {
     const view = window.testView;
     const game = view.game;
     const local = game.local;
     const players = [...game.players.values()];
     const own = game.players.get(local);
     const saved = players.map(({pos,lives,energy}) => ({pos,lives,energy}));
+    const enemyStart = game.actors[0].pos;
     const ctx = view.cards.get(local).ctx;
     const atlas = Labyrinth.decode('tiles');
     const readTile = player => {
@@ -48,6 +49,11 @@ async function checkAppearance(page) {
         });
       });
       const guest = players.find(p => p.id !== local);
+      const ownSprite = readTile(own);
+      guest.pos = own.pos;
+      game.actors[0].pos = own.pos;
+      view.paint();
+      const ownSpriteOnTop = readTile(own).every((value,i) => value === ownSprite[i]);
       const canvas = view.cards.get(guest.id).ctx.canvas;
       function borderAt(dx,dy,alive = true) {
         guest.pos = own.pos + dx + 125 * dy;
@@ -61,20 +67,22 @@ async function checkAppearance(page) {
         borderAt(10,0), borderAt(9,0), borderAt(9,9), borderAt(9,10),
         borderAt(-9,-9), borderAt(-10,-9), borderAt(-9,-9,false)
       ];
-      return {local,sprites,borders};
+      return {local,sprites,borders,ownSpriteOnTop};
     } finally {
+      game.actors[0].pos = enemyStart;
       players.forEach((p,i) => Object.assign(p,saved[i]));
       view.paint();
     }
   });
-  const others = [[255,104,104],[97,237,119],[111,166,255]];
+  assert.ok(ownSpriteOnTop,'the local powered sprite covers both the enemy and the other player');
+  const others = [[97,237,119],[151,182,255],[117,244,255]];
   for (const pose of sprites) {
     let other = 0;
     assert.deepEqual(pose,pose.map((_,i) => ({ink:i === local ? [0,0,0] : others[other++],valid:true})));
   }
   assert.deepEqual(borders.map(b => b.glow),[false,true,true,false,true,false,false]);
   assert.equal(borders[0].colour,'rgb(72, 88, 77)');
-  assert.equal(borders[1].colour,'rgb(255, 104, 104)');
+  assert.equal(borders[1].colour,'rgb(97, 237, 119)');
   assert.ok(borders.every(b => b.thickness === '2px'));
   assert.ok(borders.every(b => b.bounds.every((value,i) => value === borders[0].bounds[i])));
 }
@@ -211,14 +219,41 @@ async function run() {
         await mobile.waitForFunction(()=>document.querySelector('#controls').textContent.includes('hostitelem'));
       } else {
         if (count === 3) await rejectExtra();
+        await host.evaluate(()=>{
+          const host = window.testRoom.game.players.get(0);
+          host.score = 125;
+          host.energy = 70;
+        });
+        await mobile.waitForFunction(()=>window.testRoom.game.players.get(0).energy > 0);
+        await mobile.evaluate(()=>{
+          const player = window.testRoom.game.players.get(1);
+          player.pos = 0xb942;
+          player.energy = 70;
+        });
+        await mobile.keyboard.press('p');
+        for (const page of pages) await page.waitForFunction(()=>{
+          const game = window.testRoom.game;
+          const [host, guest] = game.players.values();
+          return host.pos === guest.pos && host.energy > 0 && guest.energy > 0 && game.totalScore(guest) === 0 &&
+            game.remainingLives(host) === 5 && game.remainingLives(guest) === 5;
+        });
+        await host.evaluate(()=>{window.testRoom.game.players.get(0).energy = 0;});
+        for (const page of pages) await page.waitForFunction(()=>{
+          const game = window.testRoom.game;
+          return game.totalScore(game.players.get(1)) === 100 && game.remainingLives(game.players.get(0)) === 4;
+        });
         // Exercise both voluntary retirement and an actual final enemy contact.
         if (count === 3) await host.keyboard.press('Escape');
         else await host.evaluate(()=>{
           const game = window.testRoom.game;
-          game.players.get(0).lives = 1;
-          game.actors[0].pos = game.players.get(0).pos;
+          const host = game.players.get(0);
+          host.lives = host.duelDamage + 1;
+          game.actors[0].pos = host.pos;
         });
-        await mobile.waitForFunction(()=>!window.testRoom.game.players.get(0).lives);
+        await mobile.waitForFunction(()=>{
+          const game = window.testRoom.game;
+          return !game.remainingLives(game.players.get(0));
+        });
         if (count === 4) {
           const hidden = pages[3];
           await hidden.keyboard.press('o');
@@ -233,10 +268,13 @@ async function run() {
         await mobile.waitForFunction(()=>!window.testRoom.game.players.get(2).lives);
         const seq = await mobile.evaluate(()=>window.testRoom.game.players.get(1).seq);
         await mobile.waitForFunction(n=>window.testRoom.game.players.get(1).seq > n, seq);
-        // Give the surviving player a clear lead and propagate it through their ordinary frame.
-        await mobile.evaluate(()=>{window.testRoom.game.players.get(1).score += 25;});
-        await host.waitForFunction(()=>window.testRoom.game.players.get(1).score >= 25);
-        await mobile.locator('#pause').click();
+        // A tie leaves the survivor playing. A strict lead ends the round.
+        await mobile.evaluate(()=>{window.testRoom.game.players.get(1).score = 25;});
+        await host.waitForFunction(()=>{
+          const room = window.testRoom;
+          return room.phase === 'game' && room.game.totalScore(room.game.players.get(1)) === 125;
+        });
+        await mobile.evaluate(()=>{window.testRoom.game.players.get(1).score++;});
         for (const page of pages.filter(p=>!p.isClosed())) {
           await page.locator('#net-results tbody tr').first().waitFor();
           assert.equal(await page.locator('#net-results tbody tr').count(),count);
@@ -255,7 +293,10 @@ async function run() {
         for (const page of survivors) {
           await page.locator('#net-board canvas').first().waitFor();
           assert.equal(await page.locator('#net-board canvas').count(),count);
-          assert.deepEqual(await page.evaluate(()=>[...window.testRoom.game.players.values()].map(p=>[p.lives,p.score])),Array(count).fill([5,0]));
+          assert.deepEqual(await page.evaluate(()=>{
+            const game = window.testRoom.game;
+            return [...game.players.values()].map(p=>[game.remainingLives(p),game.totalScore(p)]);
+          }),Array(count).fill([5,0]));
         }
         for (const page of survivors) await page.keyboard.press('Escape');
         await host.locator('#net-results tbody tr').first().waitFor();
