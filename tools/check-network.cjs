@@ -57,7 +57,7 @@ async function checkAppearance(page) {
       const canvas = view.cards.get(guest.id).ctx.canvas;
       function borderAt(dx,dy,alive = true) {
         guest.pos = own.pos + dx + 125 * dy;
-        guest.lives = alive ? 5 : 0;
+        guest.lives = alive ? 20 : 0;
         view.paint();
         const {borderTopColor, borderTopWidth, boxShadow} = getComputedStyle(canvas);
         const {x,y,width,height} = canvas.getBoundingClientRect();
@@ -177,8 +177,8 @@ async function run() {
         for (let i=2;i<count;i++) assert.ok(sizes[i].y > sizes[i-1].y);
       }
       if (count === 2) {
-        assert.equal(await guest.evaluate(()=>window.testRoom.game.players.get(1).lives),5,
-          'a guest waiting in a background tab must start with five lives');
+        assert.equal(await guest.evaluate(()=>window.testRoom.game.players.get(1).lives),20,
+          'a guest waiting in a background tab must start with twenty lives');
         await guest.evaluate(()=>{
           delete document.hidden;
           document.dispatchEvent(new Event('visibilitychange'));
@@ -235,13 +235,16 @@ async function run() {
           const game = window.testRoom.game;
           const [host, guest] = game.players.values();
           return host.pos === guest.pos && host.energy > 0 && guest.energy > 0 && game.totalScore(guest) === 0 &&
-            game.remainingLives(host) === 5 && game.remainingLives(guest) === 5;
+            game.remainingLives(host) === 20 && game.remainingLives(guest) === 20;
         });
         await host.evaluate(()=>{window.testRoom.game.players.get(0).energy = 0;});
         for (const page of pages) await page.waitForFunction(()=>{
           const game = window.testRoom.game;
-          return game.totalScore(game.players.get(1)) === 100 && game.remainingLives(game.players.get(0)) === 4;
+          const host = game.players.get(0);
+          return game.totalScore(game.players.get(1)) === 100 && game.remainingLives(host) === 19 &&
+            host.energy > 0 && host.energy <= 20;
         });
+        await host.waitForFunction(()=>window.testRoom.game.players.get(0).energy === 0);
         // Exercise both voluntary retirement and an actual final enemy contact.
         if (count === 3) await host.keyboard.press('Escape');
         else await host.evaluate(()=>{
@@ -296,7 +299,7 @@ async function run() {
           assert.deepEqual(await page.evaluate(()=>{
             const game = window.testRoom.game;
             return [...game.players.values()].map(p=>[game.remainingLives(p),game.totalScore(p)]);
-          }),Array(count).fill([5,0]));
+          }),Array(count).fill([20,0]));
         }
         for (const page of survivors) await page.keyboard.press('Escape');
         await host.locator('#net-results tbody tr').first().waitFor();

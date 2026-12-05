@@ -3,7 +3,7 @@
   const starts = [0xb943, 0xb947, origin + 56 * stride + 50, origin + 56 * stride + 56];
   const steps = [0, 1, -1, -stride, stride];
   const point = 12, heart = 15;
-  const heartEnergy = 150;
+  const heartEnergy = 150, hitEnergy = 20;
   const isWall = id => id >= 1 && id <= 11;
   const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
 
@@ -23,7 +23,7 @@
       this.enemyStarts = this.actors.map(actor => actor.start);
       this.remoteEnemies = new Map();
       for (const id of ids) {
-        this.players.set(id, {id, pos: starts[id], direction: 0, lives: 5, score: 0, energy: 0, seq: 0,
+        this.players.set(id, {id, pos: starts[id], direction: 0, lives: 20, score: 0, energy: 0, seq: 0,
           duelDamage: 0, duelPoints: 0});
       }
       this.ground.set(this.initial);
@@ -113,8 +113,8 @@
     snapshot(frame = {epoch: this.epoch}) {
       const self = this.players.get(this.local);
       self.seq = ++this.sequence;
-      // Only local gameplay counters travel in snapshots. Duel outcomes come from the host.
-      const {duelDamage, duelPoints, ...state} = self;
+      // The damage count acknowledges the last host hit behind this energy value.
+      const {duelPoints, ...state} = self;
       return {...frame, state, enemies: this.enemyPositions(this.local)};
     }
     receive(id, frame) {
@@ -122,18 +122,20 @@
       if (id === this.local || !previous || !s || s.id !== id || !integer(s.seq, previous.seq + 1, Number.MAX_SAFE_INTEGER) ||
           !this.walkable(s.pos) || !integer(s.direction, 0, 4) || !integer(s.energy, 0, heartEnergy) ||
           !integer(s.score, previous.score, Number.MAX_SAFE_INTEGER) ||
+          !integer(s.duelDamage, 0, previous.duelDamage) ||
           !integer(s.lives, 0, Number.MAX_SAFE_INTEGER) || (!previous.lives && s.lives)) return false;
       const {enemies} = frame;
       if (!Array.isArray(enemies) || enemies.length !== this.actors.length) return false;
       for (const pos of enemies) if (!this.walkable(pos)) return false;
       this.remoteEnemies.set(id, enemies.slice());
       if (frame.pickup === s.pos) this.collect(s.pos, frame.epoch);
-      Object.assign(previous, {pos:s.pos, direction:s.direction, score:s.score, lives:s.lives, energy:s.energy, seq:s.seq});
+      Object.assign(previous, {pos:s.pos, direction:s.direction, score:s.score, lives:s.lives, seq:s.seq});
+      if (s.duelDamage === previous.duelDamage) previous.energy = s.energy;
       return true;
     }
     resolveDuels() {
-      const remaining = new Map([...this.players].map(([id, player]) => [id, this.remainingLives(player)]));
-      const alive = [...this.players.values()].filter(player => remaining.get(player.id) > 0);
+      const alive = [...this.players.values()].filter(player => this.remainingLives(player) > 0);
+      const hitPlayers = new Set();
       const contacts = new Set();
       const duels = [];
       for (const attacker of alive) {
@@ -144,11 +146,10 @@
             contacts.add(contact);
             continue;
           }
-          const lives = remaining.get(victim.id);
-          if (!attacker.energy || victim.energy || !lives) continue;
+          if (!attacker.energy || victim.energy || hitPlayers.has(victim.id)) continue;
           contacts.add(contact);
-          remaining.set(victim.id, lives - 1);
-          duels.push({attacker:attacker.id, victim:victim.id, fatal:lives === 1});
+          hitPlayers.add(victim.id);
+          duels.push({attacker:attacker.id, victim:victim.id, fatal:this.remainingLives(victim) === 1});
         }
       }
       this.duelContacts = contacts;
@@ -161,11 +162,15 @@
         hit.duelDamage++;
         // Lock elimination even if a snapshot or refill predates the hit.
         if (fatal) this.retire(victim);
+        else if (this.remainingLives(hit)) hit.energy = hitEnergy;
       }
     }
     retire(id) {
       const player = this.players.get(id);
-      if (player) player.lives = 0;
+      if (player) {
+        player.lives = 0;
+        player.energy = 0;
+      }
     }
     ranking() {
       return [...this.players.values()].map(p => ({id:p.id, score:this.totalScore(p)}))

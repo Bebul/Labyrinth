@@ -124,7 +124,7 @@
           preparing: () => { $('net-start').disabled = true; $('controls').textContent = 'Připravujeme společný start…'; },
           start: game => {
             this.hasPlayed = false;
-            this.show('netGame', 'Po síti · hráč ' + (game.local+1), 'Hraj šipkami nebo sólovými klávesami. Se srdcem získáš 20 bodů za zabijáka a 100 za zásah nenabitého soupeře. Esc tě převede mezi diváky, po prvním povelu k pohybu také skrytí stránky.');
+            this.show('netGame', 'Po síti · hráč ' + (game.local+1), 'Hraj šipkami nebo sólovými klávesami. Se srdcem získáš 20 bodů za zabijáka a 100 za zásah nenabitého soupeře. Zásah od hráče tě nabije na 20 kroků. Esc tě převede mezi diváky, po prvním povelu k pohybu také skrytí stránky.');
             this.view = new Labyrinth.NetworkView($('net-board'), game, this.room.names);
             this.next = this.room.startsAt;
           },

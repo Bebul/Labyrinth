@@ -20,7 +20,7 @@ test('each client gets the same twenty solo enemies in their original order', ()
       const game = new NetworkGame(roster,local);
       assert.deepEqual(game.actors,expected);
       for (const p of game.players.values()) {
-        assert.equal(p.lives,5);
+        assert.equal(p.lives,20);
         assert.equal(game.get(p.pos),0);
         assert.deepEqual(game.enemyPositions(p.id),expected.map(a => a.start));
       }
@@ -36,7 +36,7 @@ test('the opening chase gives the third and fourth players time to enter the maz
       for (let step = 0; step < steps; step++) {
         const frames = peers.map((peer, id) => peer.tick(id < 2 ? 0 : direction));
         for (const [id, frame] of frames.entries()) {
-          assert.equal(frame.state.lives, 5, 'opening hit on player ' + (id+1) + ' at step ' + (step+1));
+          assert.equal(frame.state.lives, 20, 'opening hit on player ' + (id+1) + ' at step ' + (step+1));
           if (!step && id >= 2) assert.equal(frame.state.direction, direction);
           for (const peer of peers) if (peer.local !== id) assert.ok(peer.receive(id, frame));
         }
@@ -79,7 +79,7 @@ test('remote heart pickup under an actor stays empty when it leaves; old epochs 
   assert.equal(b.get(pos),0);
   b.refill(1);
   b.refill(1);
-  assert.equal(b.players.get(1).lives,7);
+  assert.equal(b.players.get(1).lives,22);
   const old = {...frame,state:{...frame.state,seq:frame.state.seq+1}};
   assert.ok(b.receive(0,old));
   assert.equal(b.get(pos),15);
@@ -98,16 +98,16 @@ test('players can cross enemy positions from another view without a hit or reset
   host.actors[0].pos = control.actors[0].pos = crossing;
   const guestFrame = guest.tick(1);
   assert.equal(guestFrame.state.pos,crossing);
-  assert.equal(guestFrame.state.lives,5);
+  assert.equal(guestFrame.state.lives,20);
   // A guest enemy also overlaps the host. Receiving it changes only the preview.
   guestFrame.enemies[0] = host.players.get(0).pos;
   const before = host.enemyPositions(0);
   assert.ok(host.receive(1,guestFrame));
   assert.deepEqual(host.enemyPositions(1),guestFrame.enemies);
   assert.deepEqual(host.enemyPositions(0),before);
-  assert.equal(host.players.get(1).lives,5);
+  assert.equal(host.players.get(1).lives,20);
   assert.deepEqual(host.tick(0),control.tick(0));
-  assert.equal(host.players.get(1).lives,5);
+  assert.equal(host.players.get(1).lives,20);
 });
 
 test('own contact resets the enemy locally and costs a life or awards a powered point', () => {
@@ -117,7 +117,8 @@ test('own contact resets the enemy locally and costs a life or awards a powered 
     host.players.get(0).energy = energy;
     const frame = host.tick(0);
     assert.equal(host.hits,1);
-    assert.equal(frame.state.lives,energy ? 5 : 4);
+    assert.equal(frame.state.lives,energy ? 20 : 19);
+    assert.equal(frame.state.energy,energy ? 69 : 0);
     assert.equal(frame.state.score,energy ? 20 : 0);
     assert.equal(frame.enemies[0],0xbcb0);
     assert.ok(guest.receive(0,frame));
@@ -151,20 +152,20 @@ test('a powered player hits an unpowered opponent once per contact', () => {
   first.energy = 70;
   game.applyDuels(game.resolveDuels());
   assert.equal(game.totalScore(first),100);
-  assert.equal(game.remainingLives(second),4);
+  assert.equal(game.remainingLives(second),19);
+  assert.equal(second.energy,20);
 
-  first.energy = 0;
   assert.deepEqual(game.resolveDuels(),[]);
-  first.energy = 70;
+  second.energy = 0;
   assert.deepEqual(game.resolveDuels(),[]);
   second.pos = otherTile;
   assert.deepEqual(game.resolveDuels(),[]);
   second.pos = first.pos;
   game.applyDuels(game.resolveDuels());
   assert.equal(game.totalScore(second),0);
-  assert.equal(game.remainingLives(first),5);
+  assert.equal(game.remainingLives(first),20);
   assert.equal(game.totalScore(first),200);
-  assert.equal(game.remainingLives(second),3);
+  assert.equal(game.remainingLives(second),18);
 });
 
 test('two powered players can occupy the spawn and score from their own enemies', () => {
@@ -182,14 +183,29 @@ test('two powered players can occupy the spawn and score from their own enemies'
     assert.deepEqual(g.resolveDuels(),[]);
     for (const player of g.players.values()) {
       assert.equal(player.pos,spawn);
-      assert.equal(g.remainingLives(player),5);
+      assert.equal(g.remainingLives(player),20);
       assert.equal(g.totalScore(player),20);
     }
   }
 });
 
-test('host duel damage and reward survive in-flight frames and a fatal hit prevents revival', () => {
-  const [host,guest] = copies();
+test('a victim sharing a tile with two attackers only takes one hit before protection', () => {
+  const game = new NetworkGame([0,1,2],0);
+  const [first, second, victim] = game.players.values();
+  first.energy = second.energy = 70;
+  second.pos = victim.pos = first.pos;
+  const duels = game.resolveDuels();
+  assert.equal(duels.length,1);
+  game.applyDuels(duels);
+  assert.equal(game.remainingLives(victim),19);
+  assert.equal(victim.energy,20);
+  assert.equal(game.totalScore(first) + game.totalScore(second),100);
+  assert.deepEqual(game.resolveDuels(),[]);
+});
+
+test('host duel protection survives in-flight frames and a fatal hit prevents revival', () => {
+  const roster = [0,1,2];
+  const [host,guest,observer] = roster.map(id => new NetworkGame(roster,id));
   const victim = guest.players.get(1);
   victim.pos = host.players.get(0).pos;
   victim.lives = 2;
@@ -197,6 +213,7 @@ test('host duel damage and reward survive in-flight frames and a fatal hit preve
   const room = Object.assign(Object.create(NetworkRoom.prototype),{game:host,local:0,round:2,
     broadcast:(message,except)=>messages.push({message,except}),checkFinish:()=>{}});
   const guestRoom = Object.assign(Object.create(NetworkRoom.prototype),{game:guest,local:1,round:2,phase:'game'});
+  const observerRoom = Object.assign(Object.create(NetworkRoom.prototype),{game:observer,local:2,round:2,phase:'game'});
   host.players.get(0).energy = 70;
   const frame = guest.snapshot();
   const inFlight = guest.snapshot();
@@ -206,22 +223,32 @@ test('host duel damage and reward survive in-flight frames and a fatal hit preve
   assert.equal(messages.filter(({message})=>message.type==='duels').length,1);
   for (const {message,except} of messages) {
     if (except !== 1) guestRoom.message(null,message);
+    observerRoom.message(null,message);
   }
   assert.equal(guest.remainingLives(victim),1);
+  for (const game of [host,guest,observer]) assert.equal(game.players.get(1).energy,20);
   assert.equal(host.remainingLives(host.players.get(1)),1);
   assert.equal(host.totalScore(host.players.get(0)),100);
 
-  const beforeLethal = guest.snapshot();
   host.players.get(0).pos = cell(50,58);
   room.hostFrame(0,host.snapshot());
   host.players.get(0).pos = victim.pos;
   room.hostFrame(0,host.snapshot());
+  assert.equal(host.totalScore(host.players.get(0)),100);
+  for (let remaining = 19; remaining >= 0; remaining--) {
+    const next = guest.tick(0);
+    assert.equal(next.state.energy,remaining);
+    room.hostFrame(1,next);
+    assert.equal(host.players.get(1).energy,remaining);
+  }
   const lethal = messages.at(-1).message;
+  const beforeLethal = guest.snapshot();
   assert.equal(lethal.duels[0].fatal,true);
   guestRoom.message(null,{...lethal,round:1});
   assert.equal(guest.remainingLives(victim),1);
   guestRoom.message(null,lethal);
   assert.equal(guest.remainingLives(victim),0);
+  assert.equal(victim.energy,0);
   assert.equal(guest.tick(0),undefined);
   assert.equal(host.receive(1,beforeLethal),false);
   assert.equal(host.receive(1,guest.snapshot()),true);
@@ -247,7 +274,7 @@ test('last survivor must lead outright to end the game', () => {
   survivor.score++;
   room.checkFinish();
   assert.equal(room.phase,'lobby');
-  assert.equal(game.remainingLives(survivor),5);
+  assert.equal(game.remainingLives(survivor),20);
   assert.deepEqual(results[0].map(({id,score,place})=>[id,score,place]),[[0,52,1],[1,51,2]]);
 });
 
@@ -269,9 +296,9 @@ test('host announces the threshold once, including a guest frame in flight; dead
     if (msg.type === 'refill') g.refill(msg.epoch);
     if (msg.type === 'frame') g.receive(msg.id,msg.frame);
   }
-  assert.deepEqual(games.map(g=>g.players.get(g.local).lives),[7,7,0]);
+  assert.deepEqual(games.map(g=>g.players.get(g.local).lives),[22,22,0]);
   assert.deepEqual(host.ground,guest.ground);
   assert.deepEqual(host.ground,dead.ground);
   assert.ok(host.receive(1,guest.snapshot()));
-  assert.equal(host.players.get(1).lives,7);
+  assert.equal(host.players.get(1).lives,22);
 });
