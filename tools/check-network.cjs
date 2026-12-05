@@ -13,6 +13,72 @@ if (process.argv[2] === 'signal') {
   server.listen(0,'127.0.0.1',() => process.send(server.address().port));
 } else run().catch(err => {console.error(err); process.exitCode = 1;});
 
+async function checkAppearance(page) {
+  const {local, sprites, borders} = await page.evaluate(() => {
+    const view = window.testView;
+    const game = view.game;
+    const local = game.local;
+    const players = [...game.players.values()];
+    const own = game.players.get(local);
+    const saved = players.map(({pos,lives,energy}) => ({pos,lives,energy}));
+    const ctx = view.cards.get(local).ctx;
+    const atlas = Labyrinth.decode('tiles');
+    const readTile = player => {
+      const offset = player.pos - (own.pos - 9 * 126);
+      return ctx.getImageData(8 * (offset % 125), 8 * Math.floor(offset / 125), 8, 8).data;
+    };
+    try {
+      players.forEach(p => { p.lives = 0; });
+      view.paint();
+      const background = players.map(readTile);
+      players.forEach((p,i) => { p.lives = saved[i].lives; });
+      const sprites = [17,16].map(tile => {
+        players.forEach(p => { p.energy = tile === 16 ? 70 : 0; });
+        view.paint();
+        return players.map((player,i) => {
+          const pixels = readTile(player);
+          const ink = [...pixels.slice(12,15)];
+          const rgba = [...ink,255];
+          const valid = pixels.every((value,j) => {
+            const pixel = j >> 2;
+            const on = atlas[9 * tile + (pixel >> 3)] & (128 >> (pixel % 8));
+            return value === (on ? rgba[j % 4] : background[i][j]);
+          });
+          return {ink,valid};
+        });
+      });
+      const guest = players.find(p => p.id !== local);
+      const canvas = view.cards.get(guest.id).ctx.canvas;
+      function borderAt(dx,dy,alive = true) {
+        guest.pos = own.pos + dx + 125 * dy;
+        guest.lives = alive ? 5 : 0;
+        view.paint();
+        const {borderTopColor, borderTopWidth, boxShadow} = getComputedStyle(canvas);
+        const {x,y,width,height} = canvas.getBoundingClientRect();
+        return {colour:borderTopColor, thickness:borderTopWidth, glow:boxShadow !== 'none', bounds:[x,y,width,height]};
+      }
+      const borders = [
+        borderAt(10,0), borderAt(9,0), borderAt(9,9), borderAt(9,10),
+        borderAt(-9,-9), borderAt(-10,-9), borderAt(-9,-9,false)
+      ];
+      return {local,sprites,borders};
+    } finally {
+      players.forEach((p,i) => Object.assign(p,saved[i]));
+      view.paint();
+    }
+  });
+  const others = [[255,104,104],[97,237,119],[111,166,255]];
+  for (const pose of sprites) {
+    let other = 0;
+    assert.deepEqual(pose,pose.map((_,i) => ({ink:i === local ? [0,0,0] : others[other++],valid:true})));
+  }
+  assert.deepEqual(borders.map(b => b.glow),[false,true,true,false,true,false,false]);
+  assert.equal(borders[0].colour,'rgb(72, 88, 77)');
+  assert.equal(borders[1].colour,'rgb(255, 104, 104)');
+  assert.ok(borders.every(b => b.thickness === '2px'));
+  assert.ok(borders.every(b => b.bounds.every((value,i) => value === borders[0].bounds[i])));
+}
+
 async function run() {
   const signaling = fork(__filename,['signal']);
   let browser;
@@ -34,16 +100,15 @@ async function run() {
           Labyrinth.peerOptions = {host:'127.0.0.1', port:${port},path:'/signal',secure:false,config:{iceServers:[]}};
           const beginRoom = Labyrinth.NetworkRoom.prototype.begin;
           Labyrinth.NetworkRoom.prototype.begin = function(wait) {
+            if (!window.testView) {
+              const paint = Labyrinth.NetworkView.prototype.paint;
+              Labyrinth.NetworkView.prototype.paint = function() {
+                window.testView = this;
+                paint.call(this);
+              };
+            }
             window.testRoom = this;
             beginRoom.call(this,wait);
-            const self = this.game.players.get(this.local);
-            const ctx = document.querySelector('#net-board canvas').getContext('2d');
-            const xy = pos => [(pos-0x9cbe)%125,Math.floor((pos-0x9cbe)/125)];
-            const [sx,sy] = xy(self.pos);
-            window.openingColours = [...this.game.players.values()].map(p => {
-              const [x,y] = xy(p.pos);
-              return [...ctx.getImageData((9+x-sx)*8+3,(9+y-sy)*8,1,1).data].slice(0,3);
-            });
           };`;
         await route.fulfill({response,body:await response.text()+testConfig});
       });
@@ -92,8 +157,7 @@ async function run() {
       for (const page of pages) {
         await page.locator('#net-board canvas').first().waitFor();
         assert.equal(await page.locator('#net-board canvas').count(),count);
-        const colours = [[255,255,0],[0,255,255],[255,0,255],[0,255,0]];
-        assert.deepEqual(await page.evaluate(()=>window.openingColours),colours.slice(0,count));
+        await checkAppearance(page);
         const sizes = await page.locator('#net-board canvas').evaluateAll(nodes=>nodes.map(c=>({
           w:c.width,x:c.getBoundingClientRect().x,y:c.getBoundingClientRect().y,
           right:c.getBoundingClientRect().right, rgb:[...c.getContext('2d').getImageData(0,0,c.width,c.height).data]

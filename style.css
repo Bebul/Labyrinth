@@ -65,7 +65,8 @@ footer span { color: #b4c3b4 }
 #net-board[data-others="2"] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) }
 #net-board[data-others="3"] { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) }
 #net-board figure { margin: 0; min-width: 0 }
-#net-board canvas { width: 100%; height: auto; border: 2px solid var(--player-colour) }
+#net-board canvas { width: 100%; height: auto; border: 2px solid #48584d }
+#net-board .in-view canvas { border-color: var(--player-colour); box-shadow: 0 0 .6rem var(--player-colour) }
 #net-board figcaption { color: var(--player-colour); font-size: .85rem; line-height: 1.25; padding: .2rem 0 }
 .net-others { display: grid; gap: .4rem }
 #net-board .out canvas { opacity: .6 }
