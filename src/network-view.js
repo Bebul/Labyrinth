@@ -1,9 +1,14 @@
 (() => {
-  // Spectrum yellow, cyan, magenta and green on blue paper.
-  const inks = [6, 5, 3, 4];
-  const colours = ['#ffff00','#00ffff','#ff00ff','#00ff00'];
+  const otherColours = ['#ff6868', '#61ed77', '#6fa6ff'];
+  const ownInk = '#000000';
+  function playerColours(ids, local) {
+    let other = 0;
+    return new Map(Array.from(ids, id => [id, id === local ? '#e9eee5' : otherColours[other++]]));
+  }
+  const stride = 125;
+  const viewStart = (pos, size) => pos - Math.floor(size / 2) * (stride + 1);
   const atlas = Labyrinth.decode('tiles');
-  function sheet(ink) {
+  function terrainSheet() {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 128;
     const ctx = canvas.getContext('2d');
@@ -13,11 +18,8 @@
       const attr = atlas[offset+8];
       for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
         const on = (atlas[offset+row] & (128 >> col)) !== 0;
-        let colour = on ? attr & 7 : (attr >> 3) & 7;
-        if (ink !== undefined && (id === 16 || id === 17)) {
-          colour = on ? ink : 1;
-        }
-        const level = ink !== undefined || attr & 64 ? 255 : 205;
+        const colour = on ? attr & 7 : (attr >> 3) & 7;
+        const level = attr & 64 ? 255 : 205;
         const i = ((8 * (id >> 4) + row) * 128 + (id % 16) * 8 + col) * 4;
         image.data.set([colour & 2 ? level : 0, colour & 4 ? level : 0, colour & 1 ? level : 0, 255], i);
       }
@@ -25,13 +27,31 @@
     ctx.putImageData(image,0,0);
     return canvas;
   }
-  let sheets;
+  function playerSheet(ink) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 16;
+    canvas.height = 8;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = ink;
+    for (let tile = 0; tile < 2; tile++) {
+      const offset = (16 + tile) * 9;
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        if (atlas[offset + y] & (128 >> x)) ctx.fillRect(tile * 8 + x, y, 1, 1);
+      }
+    }
+    return canvas;
+  }
+  let terrain, sprites;
   class NetworkView {
     constructor(container, game, names) {
       this.names = names;
       this.container = container;
       this.game = game;
-      sheets ??= [sheet(), ...inks.map(sheet)];
+      terrain ??= terrainSheet();
+      sprites ??= new Map([ownInk, ...otherColours].map(ink => [ink, playerSheet(ink)]));
+      const colours = playerColours(game.players.keys(), game.local);
+      this.playerSprites = new Map(Array.from(colours, ([id, colour]) =>
+        [id, sprites.get(id === game.local ? ownInk : colour)]));
       container.replaceChildren();
       const others = document.createElement('div');
       others.className = 'net-others';
@@ -40,7 +60,7 @@
       for (const id of game.players.keys()) {
         const mine = id === game.local, size = mine ? 19 : 13;
         const card = document.createElement('figure');
-        card.style.setProperty('--player-colour', colours[id]);
+        card.style.setProperty('--player-colour', colours.get(id));
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = size * 8;
         canvas.setAttribute('aria-label', 'Bludiště hráče ' + names[id]);
@@ -56,27 +76,35 @@
       const game = this.game;
       const playersByPosition = new Map();
       for (const p of game.players.values()) if (p.lives) playersByPosition.set(p.pos, p);
+      const mainSize = this.cards.get(game.local).size;
+      const mainTop = viewStart(game.players.get(game.local).pos, mainSize);
       for (const [id, {card,label,ctx,size}] of this.cards) {
         const p = game.players.get(id);
         const title = this.names[id] + (id === game.local ? ' · ty' : '') + ' · ' + p.score +
           ' b. · ' + (p.lives ? '♥ ' + p.lives : 'vyřazen') + (p.energy ? ' · ⚡ ' + p.energy : '');
         if (label.textContent !== title) label.textContent = title;
         card.classList.toggle('out', !p.lives);
+        const offset = p.pos - mainTop;
+        card.classList.toggle('in-view', id !== game.local && p.lives > 0 &&
+          offset >= 0 && offset < mainSize * stride && offset % stride < mainSize);
         const enemies = new Map();
         if (p.lives) game.enemyPositions(id).forEach((pos, index) => {
           enemies.set(pos, game.actors[index].mark);
         });
-        const top = p.pos - Math.floor(size/2) * 126;
+        const top = viewStart(p.pos, size);
         for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
-          const pos = top + y*125 + x;
+          const pos = top + y * stride + x;
+          const tile = enemies.get(pos) ?? game.get(pos);
+          ctx.drawImage(terrain, tile % 16 * 8, (tile >> 4) * 8, 8, 8, x * 8, y * 8, 8, 8);
           const player = pos === p.pos && p.lives ? p : playersByPosition.get(pos);
-          const tile = player ? (player.energy ? 16 : 17) : enemies.get(pos) ?? game.get(pos);
-          const palette = player ? player.id+1 : 0;
-          ctx.drawImage(sheets[palette], tile%16*8, (tile>>4)*8, 8,8, x*8,y*8,8,8);
+          if (player) {
+            ctx.drawImage(this.playerSprites.get(player.id), player.energy ? 0 : 8, 0,
+              8, 8, x * 8, y * 8, 8, 8);
+          }
         }
       }
     }
   }
-  Labyrinth.playerColours = colours;
+  Labyrinth.playerColours = playerColours;
   Labyrinth.NetworkView = NetworkView;
 })();

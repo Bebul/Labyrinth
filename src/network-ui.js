@@ -109,11 +109,12 @@
             $('net-count').textContent = ids.length + ' / 4';
             const players = $('net-players');
             players.replaceChildren();
+            const colours = Labyrinth.playerColours(ids, local);
             for (const id of ids) {
               const row = document.createElement('li');
               const badge = document.createElement('b');
               badge.textContent = id + 1;
-              badge.style.setProperty('--player-colour', Labyrinth.playerColours[id]);
+              badge.style.setProperty('--player-colour', colours.get(id));
               const roles = [id === 0 && 'hostitel', id === local && 'ty'].filter(Boolean);
               row.append(badge, names[id] + (roles.length ? ' (' + roles.join(', ') + ')' : ''));
               players.append(row);
